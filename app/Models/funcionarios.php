@@ -4,20 +4,26 @@ namespace App\Models;
 
 use App\Models\Bienes\movimientos;
 use App\Traits\BuscadorUniversal;
+use App\Traits\LogsHistory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class funcionarios extends Model
 {
-    use \App\Traits\LogsHistory, HasFactory;
     use BuscadorUniversal;
+    use HasFactory, LogsHistory;
 
     public const MENSAJE_PENDIENTES = 'Advertencia: Este funcionario tiene prestamos/transferencias pendientes, resuelve primero sus casos antes de desactivarlo';
 
     // columnas por la cual se aplicara la busqueda
     protected array $buscador = [
         'nombre',
+        'dependencia.nombre',
+    ];
+
+    /** @var array<int, string> */
+    protected array $buscadorSiglas = [
         'dependencia.nombre',
     ];
 

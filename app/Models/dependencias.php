@@ -2,16 +2,21 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 
 class dependencias extends Model
 {
-    use HasFactory, \App\Traits\LogsHistory, \App\Traits\BuscadorUniversal;
+    use \App\Traits\BuscadorUniversal, \App\Traits\LogsHistory, HasFactory;
 
-    protected $table = "dependencias";
+    protected $table = 'dependencias';
 
     protected array $buscador = [
+        'nombre',
+    ];
+
+    /** @var array<int, string> */
+    protected array $buscadorSiglas = [
         'nombre',
     ];
 
