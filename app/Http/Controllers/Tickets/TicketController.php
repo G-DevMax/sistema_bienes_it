@@ -14,6 +14,7 @@ use App\Models\Tickets\TicketHistory;
 use App\Models\User;
 use App\Services\LoggerService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -66,11 +67,7 @@ class TicketController extends Controller
         $asignados = (int) ($conteos[Ticket::ESTADO_ASIGNADO] ?? 0);
         $cerrados = (int) ($conteos[Ticket::ESTADO_CERRADO] ?? 0);
 
-        $ticketsRecientes = Ticket::with('funcionario')
-            ->orderByDesc('created_at')
-            ->orderByDesc('id')
-            ->limit(5)
-            ->get();
+        $ticketsRecientes = $this->obtenerTicketsRecientes();
 
         $ultimoPendienteId = (int) (Ticket::where('estado', Ticket::ESTADO_PENDIENTE)->max('id') ?? 0);
 
@@ -143,6 +140,8 @@ class TicketController extends Controller
             ->orderByDesc('id')
             ->first();
 
+        $ticketsRecientes = $this->obtenerTicketsRecientes();
+
         return response()->json([
             'pendientes' => $pendientes,
             'ultimo_id' => (int) ($ultimo?->id ?? 0),
@@ -153,7 +152,20 @@ class TicketController extends Controller
                 'tipo_problema' => $ultimo->tipo_problema,
                 'descripcion_problema' => $ultimo->descripcion_problema,
             ] : null,
+            'recientes_html' => view('Tickets._recientes_rows', ['ticketsRecientes' => $ticketsRecientes])->render(),
         ]);
+    }
+
+    /**
+     * @return Collection<int, Ticket>
+     */
+    private function obtenerTicketsRecientes(): Collection
+    {
+        return Ticket::with('funcionario')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->limit(5)
+            ->get();
     }
 
     public function index(Request $request): View
@@ -213,8 +225,8 @@ class TicketController extends Controller
 
     public function storeManual(Request $request): RedirectResponse
     {
-        return $this->procesarCreacion($request, 'tickets.create-manual', 'Error al crear ticket manual', fn (Ticket $ticket): RedirectResponse => redirect()->route('tickets.index')
-            ->with('success', 'Ticket #'.$ticket->numero_ticket.' creado exitosamente.'));
+        return $this->procesarCreacion($request, 'tickets.create-manual', 'Error al crear ticket manual', fn(Ticket $ticket): RedirectResponse => redirect()->route('tickets.index')
+            ->with('success', 'Ticket #' . $ticket->numero_ticket . ' creado exitosamente.'));
     }
 
     private function mostrarFormularioCreacion(string $vista): View
@@ -326,6 +338,7 @@ class TicketController extends Controller
             'horario_reunion.max' => 'El horario de la reunión no puede superar los 100 caracteres.',
             'detalles_reunion.required' => 'Debe indicar dónde será la reunión y sus observaciones.',
             'detalles_reunion.max' => 'Los detalles de la reunión no pueden superar los 500 caracteres.',
+            'imagen_problema.uploaded' => 'La imagen no pudo subirse. Intenta nuevamente con una foto más liviana.',
             'imagen_problema.file' => 'El archivo adjunto no es válido.',
             'imagen_problema.image' => 'El archivo adjunto debe ser una imagen real (WebP, JPEG, PNG o GIF).',
             'imagen_problema.mimetypes' => 'El archivo adjunto debe ser una imagen real (WebP, JPEG, PNG o GIF).',
@@ -343,14 +356,15 @@ class TicketController extends Controller
             return null;
         }
 
-        $subcarpeta = 'uploads/tickets/'.now()->format('Y/m');
+        $subcarpeta = 'uploads/tickets/' . now()->format('Y/m');
         $directorio = public_path($subcarpeta);
         File::ensureDirectoryExists($directorio);
 
-        $nombreArchivo = uniqid().'.webp';
+        $extension = $archivo->extension() ?: 'jpg';
+        $nombreArchivo = uniqid() . '.' . $extension;
         $archivo->move($directorio, $nombreArchivo);
 
-        return '/'.$subcarpeta.'/'.$nombreArchivo;
+        return '/' . $subcarpeta . '/' . $nombreArchivo;
     }
 
     /**
@@ -426,7 +440,7 @@ class TicketController extends Controller
         $datos = $request->validate([
             'asignado_a' => [
                 'required',
-                Rule::exists('users', 'id')->where(fn ($q) => $q
+                Rule::exists('users', 'id')->where(fn($q) => $q
                     ->where('estado_user', 1)
                     ->whereIn('rol_id', [rol::ADMIN, rol::TECNICO_TERCERIZADO])),
             ],
@@ -453,7 +467,7 @@ class TicketController extends Controller
                 TicketHistory::create([
                     'ticket_id' => $ticketBloqueado->id,
                     'funcionario_id' => $ticketBloqueado->funcionario_id,
-                    'accion' => 'Ticket asignado a '.$tecnico->name,
+                    'accion' => 'Ticket asignado a ' . $tecnico->name,
                     'responsable_id' => Auth::id(),
                     'fecha' => now()->toDateString(),
                 ]);
@@ -537,8 +551,8 @@ class TicketController extends Controller
                 ]);
 
                 $accion = $solucion !== null
-                    ? 'Ticket cerrado ('.$solucion->solucion.')'.($observacion !== null ? ': '.$observacion : '')
-                    : 'Ticket cerrado: '.$observacion;
+                    ? 'Ticket cerrado (' . $solucion->solucion . ')' . ($observacion !== null ? ': ' . $observacion : '')
+                    : 'Ticket cerrado: ' . $observacion;
 
                 TicketHistory::create([
                     'ticket_id' => $ticketBloqueado->id,
@@ -564,7 +578,7 @@ class TicketController extends Controller
                 'informe_id' => $informe?->id,
             ]);
 
-            return 'Ticket cerrado exitosamente y registrado en Informes (#'.$informe->id.').';
+            return 'Ticket cerrado exitosamente y registrado en Informes (#' . $informe->id . ').';
         }, ['tickets.show', $ticket], 'Ticket cerrado exitosamente.', 'No se pudo cerrar el ticket.', 'Error al cerrar ticket', [
             'ticket_id' => $ticket->id,
         ]);
@@ -597,7 +611,7 @@ class TicketController extends Controller
                 ->orderBy('funcionarios.nombre')
                 ->limit(8)
                 ->get()
-                ->map(fn ($fila): array => [
+                ->map(fn($fila): array => [
                     'label' => (string) $fila->label,
                     'total' => (int) $fila->total,
                 ])
@@ -616,16 +630,16 @@ class TicketController extends Controller
             ->groupBy('tipo_problema')
             ->pluck('total', 'tipo_problema');
 
-        $filas = array_map(fn (string $tipo): array => [
+        $filas = array_map(fn(string $tipo): array => [
             'label' => $tipo,
             'total' => (int) ($conteos[$tipo] ?? 0),
         ], TipoProblema::values());
 
-        usort($filas, static fn (array $a, array $b): int => $b['total'] <=> $a['total']);
+        usort($filas, static fn(array $a, array $b): int => $b['total'] <=> $a['total']);
 
         return [
             'filas' => $filas,
-            'colores' => array_map(static fn (array $fila): string => Ticket::colorTipo($fila['label']), $filas),
+            'colores' => array_map(static fn(array $fila): string => Ticket::colorTipo($fila['label']), $filas),
             'totalMes' => array_sum(array_column($filas, 'total')),
         ];
     }

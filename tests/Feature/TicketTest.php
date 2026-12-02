@@ -967,6 +967,45 @@ class TicketTest extends TestCase
         }
     }
 
+    public function test_ticket_guarda_imagen_jpeg_con_su_extension_real(): void
+    {
+        $funcionario = funcionarios::where('estado_funcionario', 1)->first()
+            ?? funcionarios::withoutEvents(fn (): funcionarios => funcionarios::create([
+                'nombre' => 'Funcionario Foto Jpeg Test',
+                'dependencia_id' => (dependencias::first() ?? dependencias::withoutEvents(
+                    fn (): dependencias => dependencias::create(['nombre' => 'Dependencia Foto Jpeg Test'])
+                ))->id,
+                'estado_funcionario' => 1,
+            ]));
+
+        $imagenJpeg = UploadedFile::fake()->image('problema.jpg', 320, 240);
+        $this->post(route('tickets.store'), [
+            'funcionario_id' => $funcionario->id,
+            'tipo_problema' => 'Equipo/Dispositivo',
+            'descripcion_problema' => 'Foto desde iPhone en JPEG',
+            'imagen_problema' => $imagenJpeg,
+        ])->assertRedirect(route('tickets.visual'))
+            ->assertSessionHas('ultimo_ticket_creado_numero');
+
+        $ticket = Ticket::where('funcionario_id', $funcionario->id)
+            ->where('descripcion_problema', 'Foto desde iPhone en JPEG')
+            ->latest('id')
+            ->firstOrFail();
+
+        $this->assertNotNull($ticket->imagen_problema);
+        $this->assertStringStartsWith('/uploads/tickets/'.now()->format('Y/m').'/', $ticket->imagen_problema);
+        $this->assertStringEndsWith('.jpg', $ticket->imagen_problema);
+
+        $rutaFisica = public_path(ltrim($ticket->imagen_problema, '/'));
+        try {
+            $this->assertFileExists($rutaFisica);
+        } finally {
+            if (is_file($rutaFisica)) {
+                @unlink($rutaFisica);
+            }
+        }
+    }
+
     public function test_visual_ticket_muestra_confirmacion_y_redirige_si_no_hay_ticket_en_sesion(): void
     {
         $this->get(route('tickets.visual'))
@@ -1361,11 +1400,15 @@ class TicketTest extends TestCase
             ->assertOk()
             ->assertSee($ticket->numero_ticket);
 
-        // El endpoint de polling expone numero_ticket
-        $this->actingAs($admin)
+        // El endpoint de polling expone numero_ticket y el HTML actualizado de tickets recientes
+        $respuestaPolling = $this->actingAs($admin)
             ->getJson(route('tickets.pendientes-status'))
             ->assertOk()
             ->assertJsonPath('ultimo_ticket.numero_ticket', $ticket->numero_ticket);
+
+        $recientesHtml = (string) $respuestaPolling->json('recientes_html');
+        $this->assertStringContainsString($ticket->numero_ticket, $recientesHtml);
+        $this->assertStringContainsString(route('tickets.show', $ticket), $recientesHtml);
 
         // La restricción UNIQUE en base de datos impide duplicados
         $this->expectException(QueryException::class);

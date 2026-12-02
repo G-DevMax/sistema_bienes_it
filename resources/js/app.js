@@ -318,19 +318,27 @@ document.addEventListener('DOMContentLoaded', () => {
                 canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
                 bitmap.close?.();
 
-                const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.8));
+                let blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.8));
+                if (!blob || blob.type !== 'image/webp') {
+                    blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.8));
+                }
+
                 if (blob) {
-                    const archivoWebp = new File([blob], 'problema.webp', {
-                        type: 'image/webp',
+                    const extension = blob.type === 'image/webp' ? 'webp' : 'jpg';
+                    const archivoComprimido = new File([blob], `problema.${extension}`, {
+                        type: blob.type,
                         lastModified: Date.now(),
                     });
                     const dt = new DataTransfer();
-                    dt.items.add(archivoWebp);
+                    dt.items.add(archivoComprimido);
                     inputFoto.files = dt.files;
-                }
 
-                if (estadoFoto) {
-                    estadoFoto.textContent = 'Foto comprimida y lista (.webp)';
+                    if (estadoFoto) {
+                        estadoFoto.textContent = `Foto comprimida y lista (.${extension})`;
+                        estadoFoto.classList.remove('hidden');
+                    }
+                } else if (estadoFoto) {
+                    estadoFoto.textContent = 'Foto adjuntada';
                     estadoFoto.classList.remove('hidden');
                 }
             } catch {
