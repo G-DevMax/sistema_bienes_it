@@ -128,7 +128,6 @@
                 <table class="w-full text-left border-collapse text-sm">
                     <thead>
                         <tr class="bg-blue-600/10 border-b border-white/10 text-white">
-                            <th class="hidden md:table-cell px-3 md:px-6 py-4 font-semibold">N° Ticket</th>
                             <th class="px-3 md:px-6 py-4 font-semibold">Funcionario</th>
                             <th class="hidden md:table-cell px-3 md:px-6 py-4 font-semibold">Tipo de Problema</th>
                             <th class="hidden md:table-cell px-3 md:px-6 py-4 font-semibold">Descripción</th>

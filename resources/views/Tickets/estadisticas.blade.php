@@ -54,8 +54,7 @@
                     </button>
                     <input type="month" id="input-filtro-mes" name="mes" value="{{ $mesSeleccionado }}"
                         min="{{ $anioMinimoPicker }}-01" max="{{ $anioMaximoPicker }}-12"
-                        data-anio-minimo="{{ (int) $anioMinimoPicker }}"
-                        data-anio-maximo="{{ (int) $anioMaximoPicker }}"
+                        data-anio-minimo="{{ (int) $anioMinimoPicker }}" data-anio-maximo="{{ (int) $anioMaximoPicker }}"
                         data-mes-servidor="{{ $mesSeleccionado }}"
                         data-base-url="{{ route('tickets.estadisticas', ['vista' => $vista]) }}"
                         class="absolute inset-0 opacity-0 w-full h-full cursor-pointer z-10"
@@ -88,8 +87,7 @@
         </div>
 
         <!-- Gráfico de barras horizontales (Chart.js) -->
-        <div
-            class="bg-slate-900/60 border border-white/10 rounded-2xl shadow-xl p-6 mb-8">
+        <div class="bg-slate-900/60 border border-white/10 rounded-2xl shadow-xl p-6 mb-8">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
                 <h2 class="text-lg font-bold text-white">
                     {{ $esVistaUsuarios ? 'Usuarios que más tickets abrieron' : 'Problemas más frecuentes del mes' }}
@@ -101,9 +99,7 @@
             </div>
 
             <div id="contenedor-grafico" class="relative h-64 sm:h-80 w-full {{ $totalMes === 0 ? 'hidden' : '' }}">
-                <canvas id="grafico-estadisticas"
-                    data-chart-type="bar"
-                    data-chart-data='@json($datosGrafico)'
+                <canvas id="grafico-estadisticas" data-chart-type="bar" data-chart-data='@json($datosGrafico)'
                     data-chart-label="Tickets"
                     aria-label="{{ $esVistaUsuarios ? 'Gráfico de barras horizontales de los 8 usuarios con más tickets del mes' : 'Gráfico de barras horizontales de tipos de problema del mes' }}"
                     role="img"></canvas>
@@ -115,8 +111,7 @@
         </div>
 
         <!-- Tabla de totales ordenada de mayor a menor -->
-        <div
-            class="bg-slate-900/60 border border-white/10 rounded-2xl shadow-xl overflow-hidden">
+        <div class="bg-slate-900/60 border border-white/10 rounded-2xl shadow-xl overflow-hidden">
             <div class="px-6 py-4 border-b border-white/10 flex items-center justify-between">
                 <h2 class="text-lg font-bold text-white">
                     {{ $esVistaUsuarios ? 'Detalle de los 8 usuarios con más solicitudes' : 'Cantidad total por tipo de problema' }}

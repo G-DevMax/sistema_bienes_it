@@ -1,8 +1,5 @@
 @forelse ($ticketsRecientes as $ticket)
     <tr class="hover:bg-white/5 transition-colors">
-        <td class="hidden md:table-cell px-3 md:px-6 py-4 font-mono font-medium text-white/70 whitespace-nowrap">
-            {{ $ticket->numero_ticket }}
-        </td>
         <td class="px-3 md:px-6 py-4 font-medium text-white">
             <div>{{ $ticket->funcionario->nombre ?? '—' }}</div>
             <div class="md:hidden mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-white/60">
@@ -15,18 +12,26 @@
         </td>
         <td class="hidden md:table-cell px-3 md:px-6 py-4 whitespace-nowrap">
             <span
-                class="px-3 py-1 rounded-full text-xs font-medium border {{ \App\Models\Tickets\Ticket::badgeTipo($ticket->tipo_problema) }}">
+                class="inline-block px-3 py-1 rounded-full text-xs font-medium border {{ \App\Models\Tickets\Ticket::badgeTipo($ticket->tipo_problema) }}">
                 {{ $ticket->tipo_problema }}
             </span>
+            <div class="mt-1 pl-1 font-mono text-[11px] text-white">
+                #{{ $ticket->numero_ticket }}
+            </div>
         </td>
         <td class="hidden md:table-cell px-3 md:px-6 py-4 text-white/80 max-w-md truncate">
             {{ $ticket->descripcion_problema }}
         </td>
         <td class="px-3 md:px-6 py-4 whitespace-nowrap">
             <span
-                class="px-3 py-1 rounded-full text-xs font-medium border {{ \App\Models\Tickets\Ticket::badgeEstado($ticket->estado) }}">
+                class="inline-block px-3 py-1 rounded-full text-xs font-medium border {{ \App\Models\Tickets\Ticket::badgeEstado($ticket->estado) }}">
                 {{ $ticket->estado }}
             </span>
+            @if ($tecnico = $ticket->nombreTecnicoAbreviado())
+                <div class="mt-1 pl-1 text-[11px] text-white">
+                    Por {{ $tecnico }}
+                </div>
+            @endif
         </td>
         <td class="px-3 md:px-6 py-4 text-right">
             <a href="{{ route('tickets.show', $ticket) }}"
@@ -44,7 +49,7 @@
     </tr>
 @empty
     <tr>
-        <td colspan="6" class="px-3 md:px-6 py-12 text-center text-white/50">
+        <td colspan="5" class="px-3 md:px-6 py-12 text-center text-white/50">
             Aún no hay tickets registrados.
         </td>
     </tr>

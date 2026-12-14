@@ -135,6 +135,15 @@
                         ? 'otro'
                         : old('detalle_id', old('descripcion_problema') ? 'otro' : '');
                     $mostrarCantidadOld = $esInsumosOld && $detalleOld !== '';
+                    $textoDetalleOld = '';
+                    if ($esInsumosOld) {
+                        if ($detalleOld === 'otro') {
+                            $textoDetalleOld = (string) old('descripcion_problema', '');
+                        } elseif (is_numeric($detalleOld)) {
+                            $textoDetalleOld = (string) (($detallesProblemas ?? collect())->firstWhere('id', (int) $detalleOld)?->detalle ?? '');
+                        }
+                    }
+                    $bloquearCantidadOld = $mostrarCantidadOld && \App\Models\Tickets\Ticket::esInsumoTinta($tipoOld, $textoDetalleOld);
                 @endphp
                 <div id="bloque-titulo-problema" @class(['space-y-4', 'hidden' => $esReunionOld])>
                     <div id="bloque-select-detalle" @class(['hidden' => $esConsultaOld])>
@@ -177,12 +186,12 @@
                         <label for="cantidad_insumo" class="block mb-2 text-sm font-semibold text-zinc-200">
                             Especificar cantidad
                         </label>
-                        <input type="number" id="cantidad_insumo" name="cantidad_insumo" min="1" max="12"
-                            step="1" value="{{ old('cantidad_insumo', 1) }}"
-                            class="w-full px-4 py-3 bg-neutral-950 border border-zinc-700 rounded-xl text-white placeholder-zinc-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-600 transition-colors"
-                            @disabled(!$mostrarCantidadOld)>
-                        <p class="mt-1.5 text-xs text-zinc-400">
-                            Cantidad solicitada (entre 1 y 12).
+                        <input type="number" id="cantidad_insumo" name="cantidad_insumo" min="1" max="{{ $bloquearCantidadOld ? 1 : 12 }}"
+                            step="1" value="{{ $bloquearCantidadOld ? 1 : old('cantidad_insumo', 1) }}"
+                            class="w-full px-4 py-3 bg-neutral-950 border border-zinc-700 rounded-xl text-white placeholder-zinc-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-600 transition-colors read-only:opacity-60 read-only:cursor-not-allowed"
+                            @readonly($bloquearCantidadOld) @disabled(!$mostrarCantidadOld)>
+                        <p id="ayuda-cantidad-insumo" class="mt-1.5 text-xs text-zinc-400">
+                            {{ $bloquearCantidadOld ? 'Para solicitudes de tinta la cantidad está bloqueada en 1.' : 'Cantidad solicitada (entre 1 y 12).' }}
                         </p>
                     </div>
                 </div>

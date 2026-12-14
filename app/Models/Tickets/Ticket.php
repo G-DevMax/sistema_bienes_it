@@ -165,6 +165,17 @@ class Ticket extends Model
         return $this->estado === self::ESTADO_CERRADO;
     }
 
+    public function nombreTecnicoAbreviado(): ?string
+    {
+        if ($this->estado === self::ESTADO_PENDIENTE) {
+            return null;
+        }
+
+        $nombre = trim((string) ($this->tecnicoAsignado?->name ?? ''));
+
+        return $nombre !== '' ? Str::before($nombre, ' ') : null;
+    }
+
     public function detalleTexto(): string
     {
         return $this->detalle?->detalle ?? 'Otro (especificar)';
@@ -227,6 +238,13 @@ class Ticket extends Model
         $max = max($anioActual, $anioMaxDb, $min);
 
         return ['min' => $min, 'max' => $max];
+    }
+
+    public static function esInsumoTinta(?string $tipoProblema, ?string $descripcion): bool
+    {
+        return $tipoProblema === self::TIPO_INSUMOS
+            && filled($descripcion)
+            && Str::contains((string) $descripcion, 'tinta', ignoreCase: true);
     }
 
     /**

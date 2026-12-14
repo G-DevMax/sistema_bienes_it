@@ -202,6 +202,9 @@ class TicketTest extends TestCase
         $tecnico = new User(['name' => 'Ana Soporte', 'email' => 'ana@example.com']);
         $tecnico->id = 2;
 
+        $tecnicoTi = new User(['name' => 'Gustavo Martinez (Ti)', 'email' => 'gustavo@example.com']);
+        $tecnicoTi->id = 3;
+
         $ticketPendiente = new Ticket([
             'numero_ticket' => 'ABCD-1234',
             'funcionario_id' => 4,
@@ -216,33 +219,57 @@ class TicketTest extends TestCase
         $ticketPendiente->setRelation('tecnicoAsignado', null);
         $ticketPendiente->setRelation('historial', collect());
 
+        $ticketCerradoReciente = new Ticket([
+            'numero_ticket' => 'WXYZ-9999',
+            'funcionario_id' => 4,
+            'tipo_problema' => 'Internet',
+            'descripcion_problema' => 'Sin conexión en oficina',
+            'estado' => Ticket::ESTADO_CERRADO,
+            'asignado_a' => 3,
+            'fecha_creacion' => now(),
+        ]);
+        $ticketCerradoReciente->id = 16;
+        $ticketCerradoReciente->created_at = now()->setTime(10, 45);
+        $ticketCerradoReciente->setRelation('funcionario', $funcionario);
+        $ticketCerradoReciente->setRelation('tecnicoAsignado', $tecnicoTi);
+        $ticketCerradoReciente->setRelation('historial', collect());
+
         $dashboard = $this->view('Tickets.dashboard', [
             'pendientes' => 3,
             'asignados' => 2,
             'cerrados' => 7,
-            'ticketsRecientes' => collect([$ticketPendiente]),
+            'ticketsRecientes' => collect([$ticketPendiente, $ticketCerradoReciente]),
         ]);
         $dashboard->assertSee('Tickets pendientes');
         $dashboard->assertSee('Tickets Asignados');
         $dashboard->assertSee('Tickets Cerrados');
         $dashboard->assertSee('Tickets recientes');
-        $dashboard->assertSee('ABCD-1234');
+        $dashboard->assertDontSee('N° Ticket');
+        $dashboard->assertSee('#ABCD-1234');
+        $dashboard->assertSee('#WXYZ-9999');
         $dashboard->assertSee('Carlos Benítez');
         $dashboard->assertSee('Monitor sin señal HDMI');
         $dashboard->assertSee('Pendiente');
+        $dashboard->assertSee('Por Gustavo');
+        $dashboard->assertDontSee('Gustavo Martinez (Ti)');
 
-        $paginador = new LengthAwarePaginator(collect([$ticketPendiente]), 1, 10, 1);
+        $paginador = new LengthAwarePaginator(collect([$ticketPendiente, $ticketCerradoReciente]), 2, 10, 1);
         $index = $this->view('Tickets.index', [
             'tickets' => $paginador,
             'tiposProblema' => TipoProblema::values(),
         ]);
         $index->assertSee('Listado de Tickets');
-        $index->assertSee('N° Ticket');
-        $index->assertSee('ABCD-1234');
+        $index->assertDontSee('N° Ticket');
+        $index->assertSee('Técnico');
+        $index->assertSee('#ABCD-1234');
+        $index->assertSee('#WXYZ-9999');
         $index->assertSee('Carlos Benítez');
         $index->assertSee('Hardware');
         $index->assertSee('Monitor sin señal HDMI');
-        $index->assertSee($ticketPendiente->created_at->format('d/m/Y H:i'));
+        $index->assertSee('Gustavo');
+        $index->assertDontSee('Gustavo Martinez (Ti)');
+        $index->assertSee($ticketPendiente->created_at->format('d/m/Y'));
+        $index->assertSee($ticketPendiente->created_at->format('H:i'));
         $index->assertSee(route('tickets.show', 15));
 
         $showPendiente = $this->view('Tickets.show', [
@@ -1420,5 +1447,201 @@ class TicketTest extends TestCase
             'estado' => Ticket::ESTADO_PENDIENTE,
             'fecha_creacion' => now()->toDateString(),
         ]);
+    }
+
+    public function test_insumo_con_texto_tinta_limita_cantidad_a_uno_en_servidor_y_bloquea_campos_en_ambas_vistas(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+
+        $admin = User::withoutEvents(fn (): User => User::factory()->create([
+            'rol_id' => rol::ADMIN,
+            'estado_user' => 1,
+        ]));
+
+        $dependencia = dependencias::first() ?? dependencias::withoutEvents(
+            fn (): dependencias => dependencias::create(['nombre' => 'Dependencia Tinta Test'])
+        );
+
+        $funcionario = funcionarios::where('estado_funcionario', 1)->first()
+            ?? funcionarios::withoutEvents(fn (): funcionarios => funcionarios::create([
+                'nombre' => 'Funcionario Tinta Test',
+                'dependencia_id' => $dependencia->id,
+                'estado_funcionario' => 1,
+            ]));
+
+        $detalleTinta = detalles_problemas::withoutEvents(fn (): detalles_problemas => detalles_problemas::create([
+            'tipo_problema' => Ticket::TIPO_INSUMOS,
+            'detalle' => 'Recarga de Tinta Negra',
+        ]));
+
+        // Formulario público: rechaza cantidad > 1 para detalle con "tinta"
+        $this->post(route('tickets.store'), [
+            'funcionario_id' => $funcionario->id,
+            'tipo_problema' => Ticket::TIPO_INSUMOS,
+            'detalle_id' => $detalleTinta->id,
+            'cantidad_insumo' => 2,
+        ])->assertInvalid([
+            'cantidad_insumo' => 'Para solicitudes de tinta la cantidad máxima permitida es 1.',
+        ]);
+
+        // Formulario público: rechaza cantidad > 1 cuando "Otro (especificar)" contiene "tinta"
+        $this->post(route('tickets.store'), [
+            'funcionario_id' => $funcionario->id,
+            'tipo_problema' => Ticket::TIPO_INSUMOS,
+            'detalle_id' => 'otro',
+            'descripcion_problema' => 'Botella de tinta cyan',
+            'cantidad_insumo' => 3,
+        ])->assertInvalid([
+            'cantidad_insumo' => 'Para solicitudes de tinta la cantidad máxima permitida es 1.',
+        ]);
+
+        // Formulario público: acepta cantidad 1
+        $this->post(route('tickets.store'), [
+            'funcionario_id' => $funcionario->id,
+            'tipo_problema' => Ticket::TIPO_INSUMOS,
+            'detalle_id' => $detalleTinta->id,
+            'cantidad_insumo' => 1,
+        ])->assertRedirect(route('tickets.visual'));
+
+        $ticketPublico = Ticket::where('funcionario_id', $funcionario->id)
+            ->where('detalles_id', $detalleTinta->id)
+            ->latest('id')
+            ->firstOrFail();
+        $this->assertSame('Recarga de Tinta Negra (Cantidad: 1)', $ticketPublico->descripcion_problema);
+
+        // Formulario manual: rechaza cantidad > 1 y acepta cantidad 1
+        $this->actingAs($admin)
+            ->post(route('tickets.store-manual'), [
+                'funcionario_id' => $funcionario->id,
+                'tipo_problema' => Ticket::TIPO_INSUMOS,
+                'detalle_id' => $detalleTinta->id,
+                'cantidad_insumo' => 2,
+            ])
+            ->assertInvalid([
+                'cantidad_insumo' => 'Para solicitudes de tinta la cantidad máxima permitida es 1.',
+            ]);
+
+        $this->actingAs($admin)
+            ->post(route('tickets.store-manual'), [
+                'funcionario_id' => $funcionario->id,
+                'tipo_problema' => Ticket::TIPO_INSUMOS,
+                'detalle_id' => $detalleTinta->id,
+                'cantidad_insumo' => 1,
+            ])
+            ->assertRedirect(route('tickets.index'));
+
+        $ticketManual = Ticket::where('funcionario_id', $funcionario->id)
+            ->where('detalles_id', $detalleTinta->id)
+            ->latest('id')
+            ->firstOrFail();
+        $this->assertSame('Recarga de Tinta Negra (Cantidad: 1)', $ticketManual->descripcion_problema);
+
+        // Renderizado con old() en ambas vistas mantiene el input bloqueado en 1
+        $this->followingRedirects()
+            ->from(route('tickets.create'))
+            ->post(route('tickets.store'), [
+                'tipo_problema' => Ticket::TIPO_INSUMOS,
+                'detalle_id' => $detalleTinta->id,
+                'cantidad_insumo' => 5,
+            ])
+            ->assertOk()
+            ->assertSee('max="1"', false)
+            ->assertSee('readonly', false)
+            ->assertSee('Para solicitudes de tinta la cantidad está bloqueada en 1.');
+
+        $this->actingAs($admin)
+            ->followingRedirects()
+            ->from(route('tickets.create-manual'))
+            ->post(route('tickets.store-manual'), [
+                'tipo_problema' => Ticket::TIPO_INSUMOS,
+                'detalle_id' => $detalleTinta->id,
+                'cantidad_insumo' => 5,
+            ])
+            ->assertOk()
+            ->assertSee('max="1"', false)
+            ->assertSee('readonly', false)
+            ->assertSee('Para solicitudes de tinta la cantidad está bloqueada en 1.');
+    }
+
+    public function test_crear_ticket_reintenta_ante_colision_de_numero_y_falla_seguro_si_agota_reintentos(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+
+        $dependencia = dependencias::first() ?? dependencias::withoutEvents(
+            fn (): dependencias => dependencias::create(['nombre' => 'Dependencia Colisión Test'])
+        );
+
+        $funcionario = funcionarios::withoutEvents(fn (): funcionarios => funcionarios::create([
+            'nombre' => 'Funcionario Colisión Test',
+            'dependencia_id' => $dependencia->id,
+            'estado_funcionario' => 1,
+        ]));
+
+        $ticketExistente = Ticket::create([
+            'funcionario_id' => $funcionario->id,
+            'tipo_problema' => 'Consulta',
+            'descripcion_problema' => 'Ticket previo con número ocupado',
+            'estado' => Ticket::ESTADO_PENDIENTE,
+            'fecha_creacion' => now()->toDateString(),
+        ]);
+
+        $colisionesRestantes = 0;
+        $intentosCrear = 0;
+        $numeroColisionado = $ticketExistente->numero_ticket;
+
+        Ticket::creating(function (Ticket $ticket) use (&$colisionesRestantes, &$intentosCrear, $numeroColisionado): void {
+            if ($colisionesRestantes > 0) {
+                $colisionesRestantes--;
+                $intentosCrear++;
+                $ticket->numero_ticket = $numeroColisionado;
+            } elseif ($colisionesRestantes === 0 && $intentosCrear > 0) {
+                $intentosCrear++;
+            }
+        });
+
+        try {
+            // 2 colisiones consecutivas: el 3.er intento genera un número nuevo y crea el ticket sin error
+            $colisionesRestantes = 2;
+            $intentosCrear = 0;
+
+            $this->post(route('tickets.store'), [
+                'funcionario_id' => $funcionario->id,
+                'tipo_problema' => 'Consulta',
+                'descripcion_problema' => 'Ticket recuperado tras colisión',
+            ])->assertRedirect(route('tickets.visual'))
+                ->assertSessionMissing('error')
+                ->assertSessionHas('ultimo_ticket_creado_numero');
+
+            $this->assertSame(3, $intentosCrear);
+
+            $ticketCreado = Ticket::where('funcionario_id', $funcionario->id)
+                ->where('descripcion_problema', 'Ticket recuperado tras colisión')
+                ->firstOrFail();
+
+            $this->assertNotSame($numeroColisionado, $ticketCreado->numero_ticket);
+            $this->assertSame(1, TicketHistory::where('ticket_id', $ticketCreado->id)->count());
+
+            // 3 colisiones consecutivas: agota retry(3) y muestra error amigable sin exponer SQL
+            $colisionesRestantes = 3;
+            $intentosCrear = 0;
+
+            $respuestaError = $this->post(route('tickets.store'), [
+                'funcionario_id' => $funcionario->id,
+                'tipo_problema' => 'Consulta',
+                'descripcion_problema' => 'Ticket que agota los 3 reintentos',
+            ]);
+
+            $respuestaError->assertRedirect(route('tickets.create'))
+                ->assertSessionHas('error', 'Ya existe un registro con esos datos en el sistema.');
+
+            $this->assertSame(3, $intentosCrear);
+            $this->assertDatabaseMissing('tickets', [
+                'funcionario_id' => $funcionario->id,
+                'descripcion_problema' => 'Ticket que agota los 3 reintentos',
+            ]);
+        } finally {
+            $colisionesRestantes = 0;
+            $intentosCrear = 0;
+        }
     }
 }

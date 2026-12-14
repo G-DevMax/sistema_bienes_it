@@ -83,6 +83,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const bloqueDescripcionOtro = document.getElementById('bloque-descripcion-otro');
     const bloqueCantidadInsumo = document.getElementById('bloque-cantidad-insumo');
     const inputCantidadInsumo = document.getElementById('cantidad_insumo');
+    const ayudaCantidadInsumo = document.getElementById('ayuda-cantidad-insumo');
     const detallesData = selectDetalle ? JSON.parse(selectDetalle.dataset.detalles || '[]') : [];
     let detalleInicial = selectDetalle ? (selectDetalle.dataset.oldDetalle || '') : '';
     const inputFecha = document.getElementById('fecha_reunion');
@@ -110,13 +111,40 @@ document.addEventListener('DOMContentLoaded', () => {
         inputCantidadInsumo.required = mostrar;
 
         if (!mostrar) {
+            inputCantidadInsumo.readOnly = false;
+            inputCantidadInsumo.max = '12';
+            inputCantidadInsumo.removeAttribute('aria-readonly');
             inputCantidadInsumo.value = '1';
             inputCantidadInsumo.setCustomValidity('');
+            if (ayudaCantidadInsumo) {
+                ayudaCantidadInsumo.textContent = 'Cantidad solicitada (entre 1 y 12).';
+            }
             return;
         }
 
-        if (inputCantidadInsumo.value === '') {
+        const opcionSeleccionada = selectDetalle.options[selectDetalle.selectedIndex];
+        const textoProblema = selectDetalle.value === 'otro'
+            ? inputTitulo.value
+            : (opcionSeleccionada ? opcionSeleccionada.textContent : '');
+        const esTinta = /tinta/i.test(textoProblema);
+
+        inputCantidadInsumo.readOnly = esTinta;
+        inputCantidadInsumo.max = esTinta ? '1' : '12';
+
+        if (esTinta) {
+            inputCantidadInsumo.setAttribute('aria-readonly', 'true');
             inputCantidadInsumo.value = '1';
+        } else {
+            inputCantidadInsumo.removeAttribute('aria-readonly');
+            if (inputCantidadInsumo.value === '') {
+                inputCantidadInsumo.value = '1';
+            }
+        }
+
+        if (ayudaCantidadInsumo) {
+            ayudaCantidadInsumo.textContent = esTinta
+                ? 'Para solicitudes de tinta la cantidad está bloqueada en 1.'
+                : 'Cantidad solicitada (entre 1 y 12).';
         }
     }
 
@@ -263,11 +291,24 @@ document.addEventListener('DOMContentLoaded', () => {
         actualizarContador();
     }
 
-    inputTitulo.addEventListener('input', actualizarContador);
+    inputTitulo.addEventListener('input', () => {
+        actualizarContador();
+        actualizarCantidadInsumo(document.querySelector('input[name="tipo_problema"]:checked')?.value);
+    });
     if (inputCantidadInsumo) {
-        inputCantidadInsumo.addEventListener('change', () => {
+        const normalizarCantidad = () => {
+            if (inputCantidadInsumo.readOnly) {
+                inputCantidadInsumo.value = '1';
+                return;
+            }
             const num = parseInt(inputCantidadInsumo.value, 10);
             inputCantidadInsumo.value = String(Number.isNaN(num) ? 1 : Math.min(12, Math.max(1, num)));
+        };
+        inputCantidadInsumo.addEventListener('change', normalizarCantidad);
+        inputCantidadInsumo.addEventListener('input', () => {
+            if (inputCantidadInsumo.readOnly) {
+                inputCantidadInsumo.value = '1';
+            }
         });
     }
     if (selectDetalle) {

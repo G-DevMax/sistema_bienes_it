@@ -66,25 +66,27 @@
                 <table class="w-full text-left border-collapse text-sm">
                     <thead>
                         <tr class="bg-blue-600/10 border-b border-white/10 text-white">
-                            <th class="hidden md:table-cell px-3 md:px-6 py-4 font-semibold">N° Ticket</th>
                             <th class="px-3 md:px-6 py-4 font-semibold">Funcionario</th>
                             <th class="hidden md:table-cell px-3 md:px-6 py-4 font-semibold">Tipo de Problema</th>
                             <th class="hidden md:table-cell px-3 md:px-6 py-4 font-semibold">Descripción</th>
                             <th class="px-3 md:px-6 py-4 font-semibold">Estado</th>
+                            <th class="hidden md:table-cell px-3 md:px-6 py-4 font-semibold">Técnico</th>
                             <th class="hidden md:table-cell px-3 md:px-6 py-4 font-semibold">Fecha de Creación</th>
-                            <th class="px-3 md:px-6 py-4 font-semibold text-right">Acciones</th>
+                            <th class="px-3 md:px-6 py-4 font-semibold text-right">Detalles</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-white/5 text-white/90">
                         @forelse ($tickets as $ticket)
+                            @php
+                                $tecnicoAbreviado = $ticket->nombreTecnicoAbreviado();
+                                $fechaCreacion = $ticket->created_at ?? $ticket->fecha_creacion;
+                            @endphp
                             <tr class="hover:bg-white/5 transition-colors">
-                                <td class="hidden md:table-cell px-3 md:px-6 py-4 font-mono font-medium text-white/70 whitespace-nowrap">
-                                    {{ $ticket->numero_ticket }}
-                                </td>
                                 <td class="px-3 md:px-6 py-4 font-medium text-white">
                                     <div>{{ $ticket->funcionario->nombre ?? '—' }}</div>
                                     <div class="md:hidden mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-white/60">
-                                        <span>#{{ $ticket->numero_ticket }} · {{ ($ticket->created_at ?? $ticket->fecha_creacion)?->format('d/m/Y H:i') }}</span>
+                                        <span>#{{ $ticket->numero_ticket }} ·
+                                            {{ $fechaCreacion?->format('d/m/Y H:i') }}</span>
                                         <span
                                             class="px-2 py-0.5 rounded-full text-xs font-medium border {{ \App\Models\Tickets\Ticket::badgeTipo($ticket->tipo_problema) }}">
                                             {{ $ticket->tipo_problema }}
@@ -93,21 +95,37 @@
                                 </td>
                                 <td class="hidden md:table-cell px-3 md:px-6 py-4 whitespace-nowrap">
                                     <span
-                                        class="px-3 py-1 rounded-full text-xs font-medium border {{ \App\Models\Tickets\Ticket::badgeTipo($ticket->tipo_problema) }}">
+                                        class="inline-block px-3 py-1 rounded-full text-xs font-medium border {{ \App\Models\Tickets\Ticket::badgeTipo($ticket->tipo_problema) }}">
                                         {{ $ticket->tipo_problema }}
                                     </span>
+                                    <div class="mt-1 pl-1 font-mono text-[11px] text-white">
+                                        #{{ $ticket->numero_ticket }}
+                                    </div>
                                 </td>
                                 <td class="hidden md:table-cell px-3 md:px-6 py-4 text-white/80 max-w-md truncate">
                                     {{ $ticket->descripcion_problema }}
                                 </td>
                                 <td class="px-3 md:px-6 py-4 whitespace-nowrap">
                                     <span
-                                        class="px-3 py-1 rounded-full text-xs font-medium border {{ \App\Models\Tickets\Ticket::badgeEstado($ticket->estado) }}">
+                                        class="inline-block px-3 py-1 rounded-full text-xs font-medium border {{ \App\Models\Tickets\Ticket::badgeEstado($ticket->estado) }}">
                                         {{ $ticket->estado }}
                                     </span>
+                                    @if ($tecnicoAbreviado)
+                                        <div class="md:hidden mt-1 pl-1 text-[11px] text-white/55">
+                                            Por {{ $tecnicoAbreviado }}
+                                        </div>
+                                    @endif
                                 </td>
                                 <td class="hidden md:table-cell px-3 md:px-6 py-4 whitespace-nowrap text-white/80">
-                                    {{ ($ticket->created_at ?? $ticket->fecha_creacion)?->format('d/m/Y H:i') }}
+                                    {{ $tecnicoAbreviado ?? '—' }}
+                                </td>
+                                <td class="hidden md:table-cell px-3 md:px-6 py-4 whitespace-nowrap">
+                                    @if ($fechaCreacion)
+                                        <div class="text-white/80">{{ $fechaCreacion->format('d/m/Y') }}</div>
+                                        <div class="text-xs text-white/45">{{ $fechaCreacion->format('H:i') }}</div>
+                                    @else
+                                        <span class="text-white/45">—</span>
+                                    @endif
                                 </td>
                                 <td class="px-3 md:px-6 py-4 text-right">
                                     <a href="{{ route('tickets.show', $ticket) }}"
