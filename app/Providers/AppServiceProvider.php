@@ -4,10 +4,14 @@ namespace App\Providers;
 
 use App\Models\rol;
 use App\Models\Tickets\Ticket;
+use App\Models\Tickets\TicketRecordatorio;
 use App\Models\User;
 use Illuminate\Session\CacheBasedSessionHandler;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -33,6 +37,22 @@ class AppServiceProvider extends ServiceProvider
         });
 
         $this->registrarPermisos();
+
+        View::composer('layouts.nav-links', static function (\Illuminate\View\View $view): void {
+            $badge = null;
+
+            if (Auth::check() && Auth::user()->can('tickets.gestionar')) {
+                $vigentes = (int) Cache::remember(
+                    TicketRecordatorio::CACHE_KEY_VIGENTES,
+                    300,
+                    static fn (): int => TicketRecordatorio::vigentes()->count()
+                );
+
+                $badge = TicketRecordatorio::conteoBadge($vigentes);
+            }
+
+            $view->with('recordatoriosBadge', $badge);
+        });
     }
 
     private function registrarPermisos(): void

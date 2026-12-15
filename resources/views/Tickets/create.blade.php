@@ -66,6 +66,40 @@
             </h1>
         </header>
 
+        @if (($avisosVigentes ?? collect())->isNotEmpty())
+            <section class="mb-5 space-y-3" aria-label="Avisos vigentes del área técnica">
+                @foreach ($avisosVigentes as $aviso)
+                    @php
+                        $estilo = \App\Models\Tickets\TicketAviso::estiloNivel($aviso->nivel);
+                    @endphp
+                    <div class="rounded-2xl border p-4 shadow-md {{ $estilo['contenedor'] }}" role="status">
+                        <div class="flex items-start gap-3">
+                            <svg class="w-5 h-5 mt-0.5 shrink-0 {{ $estilo['icono'] }}" fill="none" stroke="currentColor"
+                                viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M12 9v2m0 4h.01M10.29 3.86l-7.5 13A1 1 0 003.66 18.5h16.68a1 1 0 00.87-1.5l-7.5-13a1 1 0 00-1.74 0z">
+                                </path>
+                            </svg>
+                            <div class="min-w-0 flex-1 space-y-1">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <span
+                                        class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wide border {{ $estilo['badge'] }}">
+                                        {{ $estilo['etiqueta'] }}
+                                    </span>
+                                    <span class="text-xs opacity-75">
+                                        Vigente hasta {{ $aviso->expira_at->format('d/m/Y H:i') }}
+                                    </span>
+                                </div>
+                                <p class="text-sm font-medium leading-relaxed break-words">
+                                    {{ $aviso->mensaje }}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                @endforeach
+            </section>
+        @endif
+
         <!-- Alertas -->
         @include('layouts.alerts')
 

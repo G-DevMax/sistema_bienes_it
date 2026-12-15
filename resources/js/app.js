@@ -37,6 +37,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     forms.forEach(form => {
         form.addEventListener('submit', function (e) {
+            if (this.hasAttribute('data-ajax-form')) {
+                return;
+            }
+
             // Si el formulario ya se está enviando, cancelar el nuevo intento
             if (this.dataset.submitting === 'true') {
                 e.preventDefault();
@@ -394,4 +398,245 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     }
+});
+
+// Avisos predeterminados: autocompletado de plantilla y atajos de caducidad
+document.addEventListener('DOMContentLoaded', () => {
+    const formAviso = document.getElementById('form-publicar-aviso');
+    if (!formAviso) {
+        return;
+    }
+
+    const selectPlantilla = document.getElementById('mensaje_predeterminado_id');
+    const textareaMensaje = document.getElementById('aviso_mensaje');
+    const selectNivel = document.getElementById('aviso_nivel');
+    const inputExpira = document.getElementById('aviso_expira_at');
+    const plantillas = selectPlantilla ? JSON.parse(selectPlantilla.dataset.plantillas || '[]') : [];
+
+    if (selectPlantilla && textareaMensaje && selectNivel) {
+        selectPlantilla.addEventListener('change', () => {
+            const elegida = plantillas.find((p) => String(p.id) === selectPlantilla.value);
+            if (!elegida) {
+                return;
+            }
+            textareaMensaje.value = elegida.mensaje;
+            selectNivel.value = elegida.nivel;
+        });
+    }
+
+    const formatearDatetimeLocal = (fecha) => {
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${fecha.getFullYear()}-${pad(fecha.getMonth() + 1)}-${pad(fecha.getDate())}T${pad(fecha.getHours())}:${pad(fecha.getMinutes())}`;
+    };
+
+    formAviso.querySelectorAll('[data-atajo-expira]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            if (!inputExpira) {
+                return;
+            }
+            const ahora = new Date();
+            const modo = btn.dataset.atajoExpira;
+
+            if (modo === '24h') {
+                ahora.setHours(ahora.getHours() + 24);
+            } else if (modo === '48h') {
+                ahora.setHours(ahora.getHours() + 48);
+            } else if (modo === 'finde') {
+                const diasHastaDomingo = (7 - ahora.getDay()) % 7;
+                ahora.setDate(ahora.getDate() + diasHastaDomingo);
+                ahora.setHours(23, 59, 0, 0);
+            }
+
+            inputExpira.value = formatearDatetimeLocal(ahora);
+        });
+    });
+});
+
+// Modal rápido de recordatorios en la barra de Tickets
+document.addEventListener('DOMContentLoaded', () => {
+    const modal = document.getElementById('modal-recordatorios');
+    const botonesAbrir = document.querySelectorAll('[data-abrir-recordatorios]');
+    if (!modal || !botonesAbrir.length) {
+        return;
+    }
+
+    const urlIndex = modal.dataset.urlIndex;
+    const urlStore = modal.dataset.urlStore;
+    const urlCerrarBase = modal.dataset.urlCerrarBase;
+    const btnCerrar = document.getElementById('btn-cerrar-modal-recordatorios');
+    const form = document.getElementById('form-recordatorio-rapido');
+    const btnGuardar = document.getElementById('btn-guardar-recordatorio');
+    const selectItem = document.getElementById('rec-item');
+    const feedback = document.getElementById('recordatorios-feedback');
+    const listaVigentes = document.getElementById('lista-recordatorios-vigentes');
+    const listaCerrados = document.getElementById('lista-recordatorios-cerrados');
+    let itemsCargados = false;
+
+    const mostrarFeedback = (mensaje, tipo = 'success') => {
+        if (!feedback) {
+            return;
+        }
+        feedback.textContent = mensaje;
+        feedback.className = 'rounded-xl border p-3 text-sm font-medium ' + (
+            tipo === 'error'
+                ? 'bg-red-500/15 border-red-400/40 text-red-200'
+                : 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200'
+        );
+    };
+
+    const ocultarFeedback = () => {
+        if (!feedback) {
+            return;
+        }
+        feedback.className = 'hidden rounded-xl border p-3 text-sm font-medium';
+        feedback.textContent = '';
+    };
+
+    const actualizarBadges = (badge) => {
+        botonesAbrir.forEach((boton) => {
+            const actual = boton.querySelector('[data-recordatorios-badge]');
+            if (badge === null || badge === undefined || Number(badge) < 1) {
+                actual?.remove();
+                return;
+            }
+            if (actual) {
+                actual.textContent = String(badge);
+                return;
+            }
+            const span = document.createElement('span');
+            span.setAttribute('data-recordatorios-badge', '');
+            span.className = 'inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded-full bg-amber-500 text-slate-950 text-xs font-bold leading-none';
+            span.textContent = String(badge);
+            boton.appendChild(span);
+        });
+    };
+
+    const crearElementoTexto = (tag, className, text) => {
+        const el = document.createElement(tag);
+        if (className) {
+            el.className = className;
+        }
+        el.textContent = text;
+        return el;
+    };
+
+    const renderizarLista = (datos) => {
+        actualizarBadges(datos.badge);
+
+        if (selectItem && Array.isArray(datos.items) && !itemsCargados) {
+            datos.items.forEach((item) => {
+                const opt = document.createElement('option');
+                opt.value = String(item.id);
+                opt.textContent = item.label;
+                selectItem.appendChild(opt);
+            });
+            itemsCargados = true;
+        }
+
+        if (listaVigentes) {
+            listaVigentes.replaceChildren();
+            if (!datos.vigentes?.length) {
+                listaVigentes.appendChild(crearElementoTexto('p', 'text-sm text-white/60 bg-white/5 border border-white/10 rounded-xl p-3', 'No hay recordatorios pendientes.'));
+            } else {
+                datos.vigentes.forEach((rec) => {
+                    const card = document.createElement('div');
+                    card.className = 'flex items-start justify-between gap-3 p-3 rounded-xl bg-white/5 border border-white/10';
+
+                    const info = document.createElement('div');
+                    info.className = 'min-w-0 space-y-1';
+                    info.appendChild(crearElementoTexto('p', 'text-sm font-semibold text-white break-words', rec.titulo));
+                    if (rec.descripcion) {
+                        info.appendChild(crearElementoTexto('p', 'text-xs text-white/75 break-words', rec.descripcion));
+                    }
+                    const meta = [rec.item ? `Ítem: ${rec.item}` : null, `Por ${rec.creado_por}`, rec.creado_at].filter(Boolean).join(' · ');
+                    info.appendChild(crearElementoTexto('p', 'text-[11px] text-white/50', meta));
+
+                    const btnCompletar = crearElementoTexto('button', 'shrink-0 px-3 py-1.5 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white text-xs font-bold transition-colors cursor-pointer', 'Completar');
+                    btnCompletar.type = 'button';
+                    btnCompletar.addEventListener('click', async () => {
+                        btnCompletar.disabled = true;
+                        try {
+                            const res = await window.axios.post(`${urlCerrarBase}/${rec.id}/cerrar`);
+                            renderizarLista(res.data);
+                            mostrarFeedback(res.data.message || 'Recordatorio cerrado.');
+                        } catch (error) {
+                            mostrarFeedback(error.response?.data?.message || 'No se pudo cerrar el recordatorio.', 'error');
+                            btnCompletar.disabled = false;
+                        }
+                    });
+
+                    card.append(info, btnCompletar);
+                    listaVigentes.appendChild(card);
+                });
+            }
+        }
+
+        if (listaCerrados) {
+            listaCerrados.replaceChildren();
+            if (!datos.cerrados?.length) {
+                listaCerrados.appendChild(crearElementoTexto('p', 'text-xs text-white/50', 'Aún no hay recordatorios cerrados.'));
+            } else {
+                datos.cerrados.forEach((rec) => {
+                    const row = document.createElement('div');
+                    row.className = 'p-2.5 rounded-lg bg-white/5 border border-white/10 text-xs text-white/70';
+                    row.appendChild(crearElementoTexto('p', 'font-semibold text-white/80 line-through', rec.titulo));
+                    const meta = [rec.item ? `Ítem: ${rec.item}` : null, `Cerrado por ${rec.cerrado_por}`, rec.cerrado_at].filter(Boolean).join(' · ');
+                    row.appendChild(crearElementoTexto('p', 'text-[11px] text-white/50 mt-0.5', meta));
+                    listaCerrados.appendChild(row);
+                });
+            }
+        }
+    };
+
+    const cargarModal = async () => {
+        ocultarFeedback();
+        try {
+            const res = await window.axios.get(urlIndex);
+            renderizarLista(res.data);
+        } catch {
+            mostrarFeedback('No se pudieron cargar los recordatorios.', 'error');
+        }
+    };
+
+    botonesAbrir.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            btn.closest('details')?.removeAttribute('open');
+            modal.showModal();
+            cargarModal();
+        });
+    });
+
+    btnCerrar?.addEventListener('click', () => modal.close());
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) {
+            modal.close();
+        }
+    });
+
+    form?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        ocultarFeedback();
+        if (btnGuardar) {
+            btnGuardar.disabled = true;
+        }
+
+        try {
+            const payload = Object.fromEntries(new FormData(form).entries());
+            if (!payload.item_id) {
+                payload.item_id = null;
+            }
+            const res = await window.axios.post(urlStore, payload);
+            form.reset();
+            renderizarLista(res.data);
+            mostrarFeedback(res.data.message || 'Recordatorio creado.');
+        } catch (error) {
+            const errores = error.response?.data?.errors;
+            const primero = errores ? Object.values(errores).flat()[0] : null;
+            mostrarFeedback(primero || error.response?.data?.message || 'Error al guardar el recordatorio.', 'error');
+        } finally {
+            if (btnGuardar) {
+                btnGuardar.disabled = false;
+            }
+        }
+    });
 });

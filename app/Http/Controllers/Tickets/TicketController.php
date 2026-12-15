@@ -10,6 +10,7 @@ use App\Models\Informes\detalles_soluciones;
 use App\Models\Informes\informes;
 use App\Models\rol;
 use App\Models\Tickets\Ticket;
+use App\Models\Tickets\TicketAviso;
 use App\Models\Tickets\TicketHistory;
 use App\Models\User;
 use App\Services\LoggerService;
@@ -196,7 +197,12 @@ class TicketController extends Controller
 
     public function create(): View
     {
-        return $this->mostrarFormularioCreacion('Tickets.create');
+        $avisosVigentes = TicketAviso::vigentes()
+            ->orderByDesc('created_at')
+            ->limit(TicketAviso::MAX_VIGENTES)
+            ->get();
+
+        return $this->mostrarFormularioCreacion('Tickets.create', compact('avisosVigentes'));
     }
 
     public function createManual(): View
@@ -230,13 +236,16 @@ class TicketController extends Controller
             ->with('success', 'Ticket #'.$ticket->numero_ticket.' creado exitosamente.'));
     }
 
-    private function mostrarFormularioCreacion(string $vista): View
+    /**
+     * @param  array<string, mixed>  $extra
+     */
+    private function mostrarFormularioCreacion(string $vista, array $extra = []): View
     {
         $funcionarios = funcionarios::where('estado_funcionario', 1)->orderBy('nombre')->get();
         $tiposProblema = TipoProblema::values();
         $detallesProblemas = detalles_problemas::orderBy('detalle')->get(['id', 'tipo_problema', 'detalle']);
 
-        return view($vista, compact('funcionarios', 'tiposProblema', 'detallesProblemas'));
+        return view($vista, array_merge(compact('funcionarios', 'tiposProblema', 'detallesProblemas'), $extra));
     }
 
     private function procesarCreacion(Request $request, string $rutaError, string $logError, callable $enExito): RedirectResponse

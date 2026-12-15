@@ -10,7 +10,9 @@ use App\Http\Controllers\HistorialController;
 use App\Http\Controllers\Informes\DetalleProblemaController;
 use App\Http\Controllers\Informes\DetalleSolucionController;
 use App\Http\Controllers\Informes\InformeController;
+use App\Http\Controllers\Tickets\TicketAvisoController;
 use App\Http\Controllers\Tickets\TicketController;
+use App\Http\Controllers\Tickets\TicketRecordatorioController;
 use App\Http\Controllers\UsuariosController;
 use Illuminate\Support\Facades\Route;
 
@@ -99,11 +101,29 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
             Route::get('tickets/estadisticas/datos', [TicketController::class, 'estadisticasDatos'])->name('tickets.estadisticas.datos');
         });
 
+        // Módulo de creación de tickets (área de usuario/funcionario)
         Route::middleware('can:tickets.crear')->group(function () {
             Route::get('tickets/crear-manual', [TicketController::class, 'createManual'])->name('tickets.create-manual');
             Route::post('tickets/crear-manual', [TicketController::class, 'storeManual'])->name('tickets.store-manual');
         });
 
+        // Módulo de avisos y mensajes predeterminados
+        Route::middleware('can:tickets.gestionar')->group(function () {
+            Route::get('tickets/avisos', [TicketAvisoController::class, 'index'])->name('tickets.avisos.index');
+            Route::post('tickets/avisos', [TicketAvisoController::class, 'store'])->name('tickets.avisos.store');
+            Route::post('tickets/avisos/{aviso}/desactivar', [TicketAvisoController::class, 'desactivar'])->name('tickets.avisos.desactivar');
+
+            Route::post('tickets/mensajes-predeterminados', [TicketAvisoController::class, 'storePlantilla'])->name('tickets.mensajes-predeterminados.store');
+            Route::patch('tickets/mensajes-predeterminados/{plantilla}', [TicketAvisoController::class, 'updatePlantilla'])->name('tickets.mensajes-predeterminados.update');
+            Route::post('tickets/mensajes-predeterminados/{plantilla}/estado', [TicketAvisoController::class, 'togglePlantilla'])->name('tickets.mensajes-predeterminados.toggle');
+
+            Route::get('tickets/recordatorios', [TicketRecordatorioController::class, 'index'])->name('tickets.recordatorios.index');
+            Route::post('tickets/recordatorios', [TicketRecordatorioController::class, 'store'])->name('tickets.recordatorios.store');
+            Route::post('tickets/recordatorios/{recordatorio}/cerrar', [TicketRecordatorioController::class, 'cerrar'])->name('tickets.recordatorios.cerrar');
+        });
+
+
+        // modulo de gestion de tickets
         Route::get('tickets/{ticket}', [TicketController::class, 'show'])
             ->name('tickets.show')
             ->middleware('can:tickets.ver');

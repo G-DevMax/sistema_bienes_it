@@ -8,6 +8,7 @@
         {{ request()->routeIs('tickets.dashboard') && isset($pendientes) ? "({$pendientes}) " : '' }}@yield('title', 'Sistema de Bienes IT')
     </title>
     <meta name="description" content="Dashboard del Sistema de Bienes IT">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <link rel="icon" type="image/png" href="{{ asset('../img/logo_app.png') }}">
 
 
@@ -61,6 +62,12 @@
     <main class="flex-1 flex flex-col items-center justify-center p-4 md:p-10 w-full max-w-7xl mx-auto">
         @yield('content')
     </main>
+
+    @if (auth()->check() && $esModuloTickets)
+        @can('tickets.gestionar')
+            @include('Tickets._modal_recordatorios')
+        @endcan
+    @endif
 </body>
 
 </html>
