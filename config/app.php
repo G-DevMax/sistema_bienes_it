@@ -123,4 +123,5 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+    'tickets_usar_cedula' => filter_var(env('TICKETS_USAR_CEDULA', false), FILTER_VALIDATE_BOOL),
 ];

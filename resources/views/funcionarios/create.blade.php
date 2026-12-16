@@ -28,9 +28,17 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
                     <div class="col-span-1 md:col-span-2">
                         <label for="nombre" class="block mb-2 text-sm font-medium text-white/90">Nombre Completo</label>
-                        <input type="text" id="nombre" name="nombre"
+                        <input type="text" id="nombre" name="nombre" value="{{ old('nombre') }}"
                             class="w-full px-4 py-3 bg-white/5 border border-white/20 rounded-xl text-white placeholder-white/40 focus:outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-400/30 transition-all"
                             placeholder="Ej. Carlos Martínez" required>
+                    </div>
+
+                    <div class="col-span-1 md:col-span-2">
+                        <label for="cedula" class="block mb-2 text-sm font-medium text-white/90">Número de Cédula (CI)</label>
+                        <input type="text" id="cedula" name="cedula" inputmode="numeric" pattern="[0-9]*"
+                            maxlength="15" value="{{ old('cedula') }}"
+                            class="w-full px-4 py-3 bg-white/5 border border-white/20 rounded-xl text-white placeholder-white/40 focus:outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-400/30 transition-all"
+                            placeholder="Ej. 4567890 (solo números, opcional)">
                     </div>
 
                     <div class="col-span-1 md:col-span-2">

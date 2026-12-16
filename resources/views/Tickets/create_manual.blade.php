@@ -110,10 +110,13 @@
                         if ($detalleOld === 'otro') {
                             $textoDetalleOld = (string) old('descripcion_problema', '');
                         } elseif (is_numeric($detalleOld)) {
-                            $textoDetalleOld = (string) (($detallesProblemas ?? collect())->firstWhere('id', (int) $detalleOld)?->detalle ?? '');
+                            $textoDetalleOld =
+                                (string) (($detallesProblemas ?? collect())->firstWhere('id', (int) $detalleOld)
+                                    ?->detalle ?? '');
                         }
                     }
-                    $bloquearCantidadOld = $mostrarCantidadOld && \App\Models\Tickets\Ticket::esInsumoTinta($tipoOld, $textoDetalleOld);
+                    $bloquearCantidadOld =
+                        $mostrarCantidadOld && \App\Models\Tickets\Ticket::esInsumoTinta($tipoOld, $textoDetalleOld);
                 @endphp
                 <div id="bloque-titulo-problema" @class(['space-y-4', 'hidden' => $esReunionOld])>
                     <div id="bloque-select-detalle" @class(['hidden' => $esConsultaOld])>
@@ -122,8 +125,7 @@
                         </label>
                         <select id="detalle_id" name="detalle_id" data-detalles='@json($detallesJson)'
                             data-old-detalle="{{ $detalleOld }}"
-                            class="{{ $input }} disabled:opacity-60 disabled:cursor-not-allowed"
-                            required>
+                            class="{{ $input }} disabled:opacity-60 disabled:cursor-not-allowed" required>
                             <option value="">Primero selecciona un tipo de problema...</option>
                             <option value="otro" @selected($detalleOld === 'otro')>Otro (especificar)</option>
                         </select>
@@ -138,14 +140,14 @@
                             <label for="descripcion_problema" class="text-sm font-medium text-white/90">
                                 Título del problema
                             </label>
-                            <span id="contador-palabras" class="text-xs text-white/50">0 / 100 palabras</span>
+                            <span id="contador-palabras" class="text-xs text-white/50">0 / 35 palabras</span>
                         </div>
                         <input type="text" id="descripcion_problema" name="descripcion_problema" maxlength="255"
                             value="{{ old('descripcion_problema') }}"
                             placeholder="Ej. PC no enciende en Dirección Administrativa" class="{{ $input }}"
                             @disabled($detalleOld !== 'otro')>
                         <p class="mt-1 text-xs text-white/50">
-                            Describe brevemente lo que ocurre (máximo 100 palabras).
+                            Describe brevemente lo que ocurre (máximo 35 palabras).
                         </p>
                     </div>
 
@@ -153,10 +155,11 @@
                         <label for="cantidad_insumo" class="block mb-2 text-sm font-medium text-white/90">
                             Especificar cantidad
                         </label>
-                        <input type="number" id="cantidad_insumo" name="cantidad_insumo" min="1" max="{{ $bloquearCantidadOld ? 1 : 12 }}"
-                            step="1" value="{{ $bloquearCantidadOld ? 1 : old('cantidad_insumo', 1) }}"
-                            class="{{ $input }} read-only:opacity-60 read-only:cursor-not-allowed"
-                            @readonly($bloquearCantidadOld) @disabled(!$mostrarCantidadOld)>
+                        <input type="number" id="cantidad_insumo" name="cantidad_insumo" min="1"
+                            max="{{ $bloquearCantidadOld ? 1 : 12 }}" step="1"
+                            value="{{ $bloquearCantidadOld ? 1 : old('cantidad_insumo', 1) }}"
+                            class="{{ $input }} read-only:opacity-60 read-only:cursor-not-allowed" @readonly($bloquearCantidadOld)
+                            @disabled(!$mostrarCantidadOld)>
                         <p id="ayuda-cantidad-insumo" class="mt-1 text-xs text-white/50">
                             {{ $bloquearCantidadOld ? 'Para solicitudes de tinta la cantidad está bloqueada en 1.' : 'Cantidad solicitada (entre 1 y 12).' }}
                         </p>
@@ -218,11 +221,13 @@
                 </div>
 
                 <!-- Botones -->
-                <div class="w-full flex flex-col-reverse sm:flex-row items-center justify-end gap-3 sm:gap-4 mt-8 pt-6 border-t border-white/10">
+                <div
+                    class="w-full flex flex-col-reverse sm:flex-row items-center justify-end gap-3 sm:gap-4 mt-8 pt-6 border-t border-white/10">
                     <a href="{{ route('tickets.index') }}"
                         class="w-full sm:w-auto justify-center px-8 py-3 bg-white/10 hover:bg-white/15 border border-white/15 text-white font-bold rounded-xl transition-all flex items-center gap-2">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M6 18L18 6M6 6l12 12">
                             </path>
                         </svg>
                         Cancelar
@@ -230,7 +235,8 @@
                     <button type="submit"
                         class="w-full sm:w-auto justify-center px-8 py-3 bg-gradient-to-r from-blue-500 to-indigo-500 hover:opacity-90 text-white font-bold rounded-xl shadow-[0_0_15px_rgba(59,130,246,0.3)] hover:shadow-[0_0_25px_rgba(59,130,246,0.5)] transition-all flex items-center gap-2 cursor-pointer">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7">
+                            </path>
                         </svg>
                         Crear Ticket
                     </button>

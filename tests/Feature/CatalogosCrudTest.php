@@ -211,6 +211,93 @@ class CatalogosCrudTest extends TestCase
         $this->assertSame($nombreEditado, $funcionario->fresh()->nombre);
     }
 
+    public function test_funcionarios_valida_ci_numerica_unica_filtra_sin_ci_y_restringe_gestion_a_admin(): void
+    {
+        $admin = $this->crearAdmin();
+        $supervisor = User::withoutEvents(fn (): User => User::factory()->create([
+            'rol_id' => rol::SUPERVISOR,
+            'estado_user' => 1,
+        ]));
+        $dependencia = dependencias::withoutEvents(
+            fn (): dependencias => dependencias::create(['nombre' => 'Dep Ci Qa '.uniqid()])
+        );
+        $ciUnica = (string) random_int(50000000, 99999999);
+
+        // Rechaza CI con puntos o letras
+        foreach (['4.567.890', '4567abc', '1234'] as $ciInvalida) {
+            $this->actingAs($admin)
+                ->post(route('funcionarios.store'), [
+                    'nombre' => 'Funcionario Ci Invalida',
+                    'cedula' => $ciInvalida,
+                    'dependencia_id' => $dependencia->id,
+                ])
+                ->assertRedirect(route('funcionarios.index'))
+                ->assertSessionHas('error', 'La cédula debe contener solo números (entre 5 y 15 dígitos).');
+        }
+
+        // Crea funcionario con CI numérica válida
+        $this->actingAs($admin)
+            ->post(route('funcionarios.store'), [
+                'nombre' => 'Ana Con Cedula '.uniqid(),
+                'cedula' => ' '.$ciUnica.' ',
+                'dependencia_id' => $dependencia->id,
+            ])
+            ->assertRedirect(route('funcionarios.index'))
+            ->assertSessionHas('success', 'Funcionario registrado exitosamente.');
+
+        $funcConCi = funcionarios::where('cedula', $ciUnica)->firstOrFail();
+
+        // Rechaza CI duplicada
+        $this->actingAs($admin)
+            ->post(route('funcionarios.store'), [
+                'nombre' => 'Duplicado Ci',
+                'cedula' => $ciUnica,
+                'dependencia_id' => $dependencia->id,
+            ])
+            ->assertRedirect(route('funcionarios.index'))
+            ->assertSessionHas('error', 'Ya existe un funcionario registrado con esa cédula.');
+
+        // Funcionario sin CI aparece al filtrar ?sin_ci=1 y no aparece quien ya tiene CI
+        $funcSinCi = funcionarios::withoutEvents(fn (): funcionarios => funcionarios::create([
+            'nombre' => 'Pedro Sin Cedula '.uniqid(),
+            'dependencia_id' => $dependencia->id,
+            'estado_funcionario' => 1,
+        ]));
+
+        $this->actingAs($admin)
+            ->get(route('funcionarios.index', ['sin_ci' => 1, 'search' => $dependencia->nombre]))
+            ->assertOk()
+            ->assertSee($funcSinCi->nombre)
+            ->assertDontSee($funcConCi->nombre);
+
+        // Búsqueda por CI encuentra al funcionario
+        $this->actingAs($admin)
+            ->get(route('funcionarios.index', ['search' => $ciUnica]))
+            ->assertOk()
+            ->assertSee($funcConCi->nombre)
+            ->assertSee($ciUnica);
+
+        // Permite actualizar manteniendo su propia CI y solo Admin puede editar CI
+        $this->actingAs($admin)
+            ->put(route('funcionarios.update', $funcConCi), [
+                'nombre' => $funcConCi->nombre,
+                'cedula' => $ciUnica,
+                'dependencia_id' => $dependencia->id,
+                'estado_funcionario' => '1',
+            ])
+            ->assertRedirect(route('funcionarios.index'))
+            ->assertSessionHas('success', 'Funcionario actualizado exitosamente.');
+
+        $this->actingAs($supervisor)
+            ->put(route('funcionarios.update', $funcSinCi), [
+                'nombre' => $funcSinCi->nombre,
+                'cedula' => (string) random_int(50000000, 99999999),
+                'dependencia_id' => $dependencia->id,
+                'estado_funcionario' => '1',
+            ])
+            ->assertForbidden();
+    }
+
     public function test_usuarios_crear_editar_y_validar_correo_duplicado(): void
     {
         $admin = $this->crearAdmin();

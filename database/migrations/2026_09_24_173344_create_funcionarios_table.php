@@ -14,6 +14,7 @@ return new class extends Migration
         Schema::create('funcionarios', function (Blueprint $table) {
             $table->id();
             $table->string('nombre', 120);
+            $table->string('cedula', 15)->nullable()->unique();
             // Columna para la clave foránea de la dependencia (FK)
             $table->foreignId('dependencia_id')->constrained('dependencias')->onUpdate('cascade')->onDelete('restrict');
             $table->tinyInteger('estado_funcionario')->default(1); // 1 para activo, 0 para inactivo

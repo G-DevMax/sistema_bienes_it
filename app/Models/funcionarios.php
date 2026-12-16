@@ -19,6 +19,7 @@ class funcionarios extends Model
     // columnas por la cual se aplicara la busqueda
     protected array $buscador = [
         'nombre',
+        'cedula',
         'dependencia.nombre',
     ];
 
@@ -31,6 +32,7 @@ class funcionarios extends Model
 
     protected $fillable = [
         'nombre',
+        'cedula',
         'dependencia_id',
         'estado_funcionario',
     ];

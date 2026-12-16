@@ -73,13 +73,15 @@ class TicketAvisosYRecordatoriosTest extends TestCase
     {
         $tecnico = $this->crearUsuarioConRol(rol::TECNICO_TERCERIZADO);
 
+        $rutaPlantillas = route('tickets.avisos.index', ['seccion' => 'plantillas']);
+
         $this->actingAs($tecnico)
             ->post(route('tickets.mensajes-predeterminados.store'), [
                 'titulo' => 'Sin hojas A4',
                 'mensaje' => 'Las resmas de hojas están demoradas hasta el viernes.',
                 'nivel' => TicketAviso::NIVEL_INFO,
             ])
-            ->assertRedirect(route('tickets.avisos.index'));
+            ->assertRedirect($rutaPlantillas);
 
         $plantilla = MensajePredeterminado::where('titulo', 'Sin hojas A4')->firstOrFail();
         $this->assertTrue($plantilla->activo);
@@ -97,7 +99,7 @@ class TicketAvisosYRecordatoriosTest extends TestCase
                 'mensaje' => 'Reposición prevista para el lunes.',
                 'nivel' => TicketAviso::NIVEL_DANGER,
             ])
-            ->assertRedirect(route('tickets.avisos.index'));
+            ->assertRedirect($rutaPlantillas);
 
         $plantilla->refresh();
         $this->assertSame('Sin hojas A4 ni Oficio', $plantilla->titulo);
@@ -105,7 +107,7 @@ class TicketAvisosYRecordatoriosTest extends TestCase
 
         $this->actingAs($tecnico)
             ->post(route('tickets.mensajes-predeterminados.toggle', $plantilla))
-            ->assertRedirect(route('tickets.avisos.index'));
+            ->assertRedirect($rutaPlantillas);
 
         $this->assertFalse($plantilla->fresh()->activo);
     }
@@ -113,6 +115,7 @@ class TicketAvisosYRecordatoriosTest extends TestCase
     public function test_avisos_vigentes_aparecen_arriba_del_formulario_publico_y_no_en_manual_ni_vencidos(): void
     {
         $tecnico = $this->crearUsuarioConRol(rol::TECNICO_TERCERIZADO);
+        TicketAviso::vigentes()->update(['desactivado_at' => now()]);
         $plantilla = $this->crearPlantilla();
 
         $this->actingAs($tecnico)
@@ -122,7 +125,7 @@ class TicketAvisosYRecordatoriosTest extends TestCase
                 'nivel' => TicketAviso::NIVEL_WARNING,
                 'expira_at' => now()->addHours(12)->format('Y-m-d\TH:i'),
             ])
-            ->assertRedirect(route('tickets.avisos.index'));
+            ->assertRedirect(route('tickets.avisos.index', ['seccion' => 'publicar']));
 
         TicketAviso::withoutEvents(fn (): TicketAviso => TicketAviso::create([
             'mensaje_predeterminado_id' => $plantilla->id,
@@ -149,6 +152,7 @@ class TicketAvisosYRecordatoriosTest extends TestCase
     public function test_limite_estricto_de_dos_avisos_vigentes_y_desactivacion_sin_borrado_fisico(): void
     {
         $tecnico = $this->crearUsuarioConRol(rol::TECNICO_TERCERIZADO);
+        TicketAviso::vigentes()->update(['desactivado_at' => now()]);
         $plantilla = $this->crearPlantilla();
 
         // Un aviso ya vencido no debe consumir cupo
@@ -207,6 +211,7 @@ class TicketAvisosYRecordatoriosTest extends TestCase
     public function test_recordatorios_crear_cerrar_sin_borrado_fisico_y_actualizar_cache(): void
     {
         $tecnico = $this->crearUsuarioConRol(rol::TECNICO_TERCERIZADO);
+        TicketRecordatorio::vigentes()->update(['cerrado_at' => now()]);
         $item = items::first();
 
         $respuestaCrear = $this->actingAs($tecnico)->postJson(route('tickets.recordatorios.store'), [
@@ -248,6 +253,7 @@ class TicketAvisosYRecordatoriosTest extends TestCase
         $this->assertSame(99, TicketRecordatorio::conteoBadge(105));
 
         $tecnico = $this->crearUsuarioConRol(rol::TECNICO_TERCERIZADO);
+        TicketRecordatorio::vigentes()->update(['cerrado_at' => now()]);
         $this->actingAs($tecnico);
 
         // 0 vigentes: no debe renderizar el span del contador
@@ -283,5 +289,83 @@ class TicketAvisosYRecordatoriosTest extends TestCase
         ]);
         $conTope->assertSee('99');
         $conTope->assertDontSee('105');
+    }
+
+    public function test_navegacion_de_avisos_en_tres_secciones_y_paginacion_de_historial(): void
+    {
+        $tecnico = $this->crearUsuarioConRol(rol::TECNICO_TERCERIZADO);
+        TicketAviso::vigentes()->update(['desactivado_at' => now()]);
+        $plantilla = $this->crearPlantilla();
+
+        // Por defecto entra en Publicar
+        $publicar = $this->como($tecnico)->get(route('tickets.avisos.index'));
+        $publicar->assertOk();
+        $publicar->assertSee('Publicar Avisos');
+        $publicar->assertSee('Publicá hasta 2 avisos vigentes');
+        $publicar->assertSeeInOrder([
+            'Publicar',
+            'Plantillas',
+            'Historial',
+            'Ver formulario público',
+        ]);
+
+        // Sección Plantillas
+        $plantillas = $this->como($tecnico)->get(route('tickets.avisos.index', ['seccion' => 'plantillas']));
+        $plantillas->assertOk();
+        $plantillas->assertSee('Plantillas predeterminadas');
+        $plantillas->assertSee('Crea, edita y activa/desactiva plantillas de mensajes');
+
+        // Crear 12 avisos para verificar paginación de 10 en Historial
+        for ($i = 1; $i <= 12; $i++) {
+            TicketAviso::withoutEvents(fn (): TicketAviso => TicketAviso::create([
+                'mensaje_predeterminado_id' => $plantilla->id,
+                'mensaje' => sprintf('Aviso historial #%02d', $i),
+                'nivel' => TicketAviso::NIVEL_INFO,
+                'publicado_por' => $tecnico->id,
+                'expira_at' => now()->subDays($i),
+            ]));
+        }
+
+        $pagina1 = $this->como($tecnico)->get(route('tickets.avisos.index', ['seccion' => 'historial']));
+        $pagina1->assertOk();
+        $pagina1->assertSee('Historial de avisos');
+        $pagina1->assertSee('Aviso historial #12');
+        $pagina1->assertSee('Aviso historial #03');
+        $pagina1->assertDontSee('Aviso historial #02');
+
+        $pagina2 = $this->como($tecnico)->get(route('tickets.avisos.index', ['seccion' => 'historial', 'page' => 2]));
+        $pagina2->assertOk();
+        $pagina2->assertSee('Aviso historial #02');
+        $pagina2->assertSee('Aviso historial #01');
+    }
+
+    public function test_limite_maximo_de_ocho_plantillas_predeterminadas(): void
+    {
+        $tecnico = $this->crearUsuarioConRol(rol::TECNICO_TERCERIZADO);
+        $existentes = MensajePredeterminado::count();
+
+        for ($i = $existentes + 1; $i <= MensajePredeterminado::MAX_PLANTILLAS; $i++) {
+            $this->como($tecnico)
+                ->post(route('tickets.mensajes-predeterminados.store'), [
+                    'titulo' => "Plantilla {$i}",
+                    'mensaje' => "Mensaje predeterminado número {$i}",
+                    'nivel' => TicketAviso::NIVEL_INFO,
+                ])
+                ->assertRedirect(route('tickets.avisos.index', ['seccion' => 'plantillas']))
+                ->assertSessionHas('success');
+        }
+
+        $this->assertSame(MensajePredeterminado::MAX_PLANTILLAS, MensajePredeterminado::count());
+
+        $this->como($tecnico)
+            ->post(route('tickets.mensajes-predeterminados.store'), [
+                'titulo' => 'Plantilla excedente',
+                'mensaje' => 'No debería guardarse por superar el tope.',
+                'nivel' => TicketAviso::NIVEL_WARNING,
+            ])
+            ->assertRedirect(route('tickets.avisos.index', ['seccion' => 'plantillas']))
+            ->assertSessionHas('error');
+
+        $this->assertSame(MensajePredeterminado::MAX_PLANTILLAS, MensajePredeterminado::count());
     }
 }

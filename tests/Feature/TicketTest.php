@@ -1644,4 +1644,98 @@ class TicketTest extends TestCase
             $intentosCrear = 0;
         }
     }
+
+    public function test_tickets_publicos_en_modo_cedula_ocultan_listado_validan_ci_y_mantienen_manual_por_selector(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        config(['app.tickets_usar_cedula' => true]);
+
+        $dependencia = dependencias::withoutEvents(
+            fn (): dependencias => dependencias::create(['nombre' => 'Dep Ticket Ci '.uniqid()])
+        );
+        $ciActiva = (string) random_int(50000000, 99999999);
+        $ciInactiva = (string) random_int(50000000, 99999999);
+        if ($ciInactiva === $ciActiva) {
+            $ciInactiva = (string) ((int) $ciActiva + 1);
+        }
+
+        $funcActivo = funcionarios::withoutEvents(fn (): funcionarios => funcionarios::create([
+            'nombre' => 'Sol Citante Activo '.uniqid(),
+            'cedula' => $ciActiva,
+            'dependencia_id' => $dependencia->id,
+            'estado_funcionario' => 1,
+        ]));
+        $funcOtro = funcionarios::withoutEvents(fn (): funcionarios => funcionarios::create([
+            'nombre' => 'Otro Funcionario '.uniqid(),
+            'dependencia_id' => $dependencia->id,
+            'estado_funcionario' => 1,
+        ]));
+        $funcInactivo = funcionarios::withoutEvents(fn (): funcionarios => funcionarios::create([
+            'nombre' => 'Sol Citante Inactivo '.uniqid(),
+            'cedula' => $ciInactiva,
+            'dependencia_id' => $dependencia->id,
+            'estado_funcionario' => 0,
+        ]));
+
+        // El formulario público pide CI y no expone nombres de funcionarios
+        $this->get(route('tickets.create'))
+            ->assertOk()
+            ->assertSee('name="cedula"', false)
+            ->assertDontSee('searchable-select', false)
+            ->assertDontSee($funcActivo->nombre)
+            ->assertDontSee($funcOtro->nombre);
+
+        // Rechaza CI no numérica, inexistente o de funcionario inactivo
+        foreach (['4.567.890', '999999999', $ciInactiva] as $ciInvalida) {
+            $this->from(route('tickets.create'))
+                ->post(route('tickets.store'), [
+                    'cedula' => $ciInvalida,
+                    'tipo_problema' => 'Consulta',
+                    'descripcion_problema' => 'Consulta rechazada',
+                ])
+                ->assertRedirect(route('tickets.create'))
+                ->assertSessionHasErrors('cedula');
+        }
+
+        // Crea el ticket usando la CI e ignora cualquier funcionario_id inyectado
+        $descripcion = 'Consulta por CI '.uniqid();
+        $this->post(route('tickets.store'), [
+            'cedula' => $ciActiva,
+            'funcionario_id' => $funcOtro->id,
+            'tipo_problema' => 'Consulta',
+            'descripcion_problema' => $descripcion,
+        ])->assertRedirect(route('tickets.visual'))
+            ->assertSessionHas('ultimo_ticket_creado_numero');
+
+        $this->assertDatabaseHas('tickets', [
+            'funcionario_id' => $funcActivo->id,
+            'descripcion_problema' => $descripcion,
+        ]);
+
+        // El formulario manual técnico sigue usando funcionario_id aun con el flag activo
+        $tecnico = User::withoutEvents(fn (): User => User::factory()->create([
+            'rol_id' => rol::TECNICO_TERCERIZADO,
+            'estado_user' => 1,
+        ]));
+
+        $this->actingAs($tecnico)
+            ->get(route('tickets.create-manual'))
+            ->assertOk()
+            ->assertSee('name="funcionario_id"', false)
+            ->assertSee($funcOtro->nombre);
+
+        $descripcionManual = 'Ticket manual con flag activo '.uniqid();
+        $this->actingAs($tecnico)
+            ->post(route('tickets.store-manual'), [
+                'funcionario_id' => $funcOtro->id,
+                'tipo_problema' => 'Consulta',
+                'descripcion_problema' => $descripcionManual,
+            ])
+            ->assertRedirect(route('tickets.index'));
+
+        $this->assertDatabaseHas('tickets', [
+            'funcionario_id' => $funcOtro->id,
+            'descripcion_problema' => $descripcionManual,
+        ]);
+    }
 }

@@ -28,65 +28,104 @@
             @include('layouts.alerts')
         </div>
 
-        <!-- barra de busqueda -->
-        <div class="mb-4">
-            <x-barra_de_busqueda placeholder="Buscar Funcionario por nombre..."></x-barra_de_busqueda>
+        <!-- barra de busqueda y filtro rápido Sin CI -->
+        <div class="mb-4 flex flex-col sm:flex-row sm:items-center gap-3">
+            <div class="flex-1">
+                <x-barra_de_busqueda placeholder="Buscar por nombre, CI o dependencia..."></x-barra_de_busqueda>
+            </div>
+            @if (($totalSinCi ?? 0) > 0 || ($soloSinCi ?? false))
+                <a href="{{ route('funcionarios.index', array_filter(['search' => request('search'), 'sin_ci' => ($soloSinCi ?? false) ? null : 1])) }}"
+                    class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl text-sm font-medium border transition-colors whitespace-nowrap {{ ($soloSinCi ?? false) ? 'bg-amber-500/25 border-amber-400 text-amber-200' : 'bg-white/5 border-white/15 text-white/80 hover:border-amber-400/50 hover:text-amber-200' }}">
+                    {{ ($soloSinCi ?? false) ? 'Ver todos' : 'Sin CI (' . $totalSinCi . ')' }}
+                </a>
+            @endif
         </div>
 
         <!-- Tabla -->
         <div
             class="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl shadow-[0_0_40px_rgba(0,0,0,0.3)] overflow-hidden">
             <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse">
+                <table class="w-full text-left border-collapse text-sm">
                     <thead>
                         <tr class="bg-blue-600/10 border-b border-white/10 text-white">
-                            <th class="px-6 py-4 font-semibold text-sm">ID</th>
-                            <th class="px-6 py-4 font-semibold text-sm">Nombre del Funcionario</th>
-                            <th class="px-6 py-4 font-semibold text-sm">Dependencia</th>
-                            <th class="px-6 py-4 font-semibold text-sm">¿Activo?</th>
-                            <th class="px-6 py-4 font-semibold text-sm text-right">Acciones</th>
+                            <th class="hidden md:table-cell px-3 md:px-6 py-4 font-semibold">ID</th>
+                            <th class="px-3 md:px-6 py-4 font-semibold">Nombre del Funcionario</th>
+                            <th class="hidden md:table-cell px-3 md:px-6 py-4 font-semibold">Cédula (CI)</th>
+                            <th class="hidden md:table-cell px-3 md:px-6 py-4 font-semibold">Dependencia</th>
+                            <th class="hidden md:table-cell px-3 md:px-6 py-4 font-semibold">¿Activo?</th>
+                            <th class="px-3 md:px-6 py-4 font-semibold text-right">Acciones</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-white/5 text-white/90">
                         @forelse ($funcionarios as $funcionario)
-                            <tr class="hover:bg-white/5 transition-colors group">
-                                <td class="px-6 py-4 font-medium text-white/50">#{{ $funcionario->id }}</td>
-                                <td class="px-6 py-4">{{ $funcionario->nombre }}</td>
+                            <tr class="hover:bg-white/5 transition-colors">
+                                <td class="hidden md:table-cell px-3 md:px-6 py-4 font-medium text-white/50 whitespace-nowrap">
+                                    #{{ $funcionario->id }}
+                                </td>
+                                <td class="px-3 md:px-6 py-4">
+                                    <div class="font-medium text-white">{{ $funcionario->nombre }}</div>
+                                    <!-- Resumen compacto en celulares -->
+                                    <div class="md:hidden mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
+                                        @if ($funcionario->cedula)
+                                            <span class="font-mono text-white/75">CI: {{ $funcionario->cedula }}</span>
+                                        @else
+                                            <span
+                                                class="px-2 py-0.5 rounded-full font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                                                Sin CI
+                                            </span>
+                                        @endif
+                                        <span
+                                            class="px-2 py-0.5 rounded-full font-medium bg-blue-600/20 text-white/90 border border-[#1CD6CE]/30">
+                                            {{ $funcionario->dependencia->nombre ?? 'Sin Asignar' }}
+                                        </span>
+                                        <span
+                                            class="px-2 py-0.5 rounded-full font-medium {{ $funcionario->estado_funcionario == 1 ? 'bg-green-500/20 text-green-400 border border-green-500/30' : 'bg-red-500/20 text-red-400 border border-red-500/30' }}">
+                                            {{ $funcionario->estado_funcionario == 1 ? 'Activo' : 'Inactivo' }}
+                                        </span>
+                                    </div>
+                                </td>
+                                <td class="hidden md:table-cell px-3 md:px-6 py-4 whitespace-nowrap">
+                                    @if ($funcionario->cedula)
+                                        <span class="font-mono text-sm text-white/90">{{ $funcionario->cedula }}</span>
+                                    @else
+                                        <span
+                                            class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                                            Sin CI
+                                        </span>
+                                    @endif
+                                </td>
                                 <!-- dependencia del funcionario -->
-                                <td class="px-6 py-4">
+                                <td class="hidden md:table-cell px-3 md:px-6 py-4">
                                     <span
                                         class="px-3 py-1 rounded-full text-xs font-medium bg-blue-600/20 text-white border border-[#1CD6CE]/30">
                                         {{ $funcionario->dependencia->nombre ?? 'Sin Asignar' }}
                                     </span>
                                 </td>
                                 <!-- activo o inactivo -->
-                                <td class="px-6 py-4">
+                                <td class="hidden md:table-cell px-3 md:px-6 py-4 whitespace-nowrap">
                                     <span
                                         class="px-3 py-1 rounded-full text-xs font-medium {{ $funcionario->estado_funcionario == 1 ? 'bg-green-500/20 text-green-500 border border-green-500/30' : 'bg-red-500/20 text-red-500 border border-red-500/30' }}">
                                         {{ $funcionario->estado_funcionario == 1 ? 'Sí' : 'No' }}
                                     </span>
                                 </td>
-                                <!-- acciones -->
-                                <td class="px-6 py-4 text-right">
+                                <!-- acciones siempre visibles -->
+                                <td class="px-3 md:px-6 py-4 text-right whitespace-nowrap">
                                     @can('funcionarios.gestionar')
-                                        <div
-                                            class="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                            <a href="{{ route('funcionarios.edit', $funcionario->id) }}">
-                                                <button
-                                                    class="p-2 text-white/60 hover:text-blue-400 hover:bg-blue-400/10 rounded-lg transition-colors"
-                                                    title="Editar">
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor"
-                                                        viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                            d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z">
-                                                        </path>
-                                                    </svg>
-                                                </button>
+                                        <div class="flex items-center justify-end gap-1 sm:gap-2">
+                                            <a href="{{ route('funcionarios.edit', $funcionario->id) }}"
+                                                class="inline-flex p-2.5 sm:p-2 text-white/75 hover:text-blue-400 hover:bg-blue-400/10 rounded-lg transition-colors"
+                                                title="Editar">
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor"
+                                                    viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                        d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z">
+                                                    </path>
+                                                </svg>
                                             </a>
                                             @if ($funcionario->tiene_pendientes)
                                                 <button type="button"
                                                     onclick="document.getElementById('modalAdvertenciaPendientes').classList.remove('hidden')"
-                                                    class="p-2 text-white/60 hover:text-amber-400 hover:bg-amber-400/10 rounded-lg transition-colors"
+                                                    class="inline-flex p-2.5 sm:p-2 text-white/75 hover:text-amber-400 hover:bg-amber-400/10 rounded-lg transition-colors cursor-pointer"
                                                     title="Dar de baja">
                                                     <svg class="w-4 h-4" fill="none" stroke="currentColor"
                                                         viewBox="0 0 24 24">
@@ -101,7 +140,7 @@
                                                     @csrf
                                                     @method('DELETE')
                                                     <button type="submit"
-                                                        class="p-2 text-white/60 hover:text-[#D61C4E] hover:bg-[#D61C4E]/10 rounded-lg transition-colors"
+                                                        class="inline-flex p-2.5 sm:p-2 text-white/75 hover:text-[#D61C4E] hover:bg-[#D61C4E]/10 rounded-lg transition-colors cursor-pointer"
                                                         title="Eliminar"
                                                         onclick="return confirm('¿Estás seguro de dar de baja este funcionario?')">
                                                         <svg class="w-4 h-4" fill="none" stroke="currentColor"
@@ -119,7 +158,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="4" class="px-6 py-12 text-center text-white/50">
+                                <td colspan="6" class="px-6 py-12 text-center text-white/50">
                                     No hay funcionarios registrados en el sistema.
                                 </td>
                             </tr>

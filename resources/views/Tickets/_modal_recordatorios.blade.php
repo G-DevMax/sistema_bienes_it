@@ -1,19 +1,17 @@
-<dialog id="modal-recordatorios"
-    data-url-index="{{ route('tickets.recordatorios.index') }}"
-    data-url-store="{{ route('tickets.recordatorios.store') }}"
-    data-url-cerrar-base="{{ url('tickets/recordatorios') }}"
+<dialog id="modal-recordatorios" data-url-index="{{ route('tickets.recordatorios.index') }}"
+    data-url-store="{{ route('tickets.recordatorios.store') }}" data-url-cerrar-base="{{ url('tickets/recordatorios') }}"
     class="bg-transparent backdrop:bg-black/60 backdrop:backdrop-blur-sm p-0 m-auto w-[95%] max-w-2xl rounded-2xl shadow-2xl border border-white/20">
     <div class="bg-slate-900 p-5 sm:p-6 text-white w-full max-h-[88vh] overflow-y-auto space-y-5">
         <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
             <div>
                 <h3 class="text-xl font-bold text-amber-300">Recordatorios IT</h3>
-                <p class="text-xs text-white/60">Pendientes de reposición de insumos o tareas importantes</p>
             </div>
             <button type="button" id="btn-cerrar-modal-recordatorios"
                 class="p-1.5 text-white/60 hover:text-white hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
                 aria-label="Cerrar modal">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12">
+                    </path>
                 </svg>
             </button>
         </div>
@@ -32,14 +30,16 @@
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                    <label for="rec-item" class="block mb-1 text-xs font-medium text-white/80">Ítem relacionado (opcional)</label>
+                    <label for="rec-item" class="block mb-1 text-xs font-medium text-white/80">Ítem relacionado
+                        (opcional)</label>
                     <select id="rec-item" name="item_id"
                         class="w-full px-3.5 py-2.5 bg-slate-950 border border-white/20 rounded-xl text-sm text-white focus:outline-none focus:border-amber-400">
                         <option value="">Sin ítem específico</option>
                     </select>
                 </div>
                 <div>
-                    <label for="rec-descripcion" class="block mb-1 text-xs font-medium text-white/80">Detalle (opcional)</label>
+                    <label for="rec-descripcion" class="block mb-1 text-xs font-medium text-white/80">Detalle
+                        (opcional)</label>
                     <input type="text" id="rec-descripcion" name="descripcion" maxlength="1000"
                         placeholder="Cantidad o nota rápida..."
                         class="w-full px-3.5 py-2.5 bg-white/5 border border-white/20 rounded-xl text-sm text-white placeholder-white/40 focus:outline-none focus:border-amber-400">

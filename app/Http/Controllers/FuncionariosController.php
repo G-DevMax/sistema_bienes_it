@@ -8,21 +8,29 @@ use App\Services\LoggerService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class FuncionariosController extends Controller
 {
     public function index(Request $request)
     {
+        $soloSinCi = $request->boolean('sin_ci');
+
         $funcionarios = funcionarios::buscadorUniversal($request->search)
+            ->when($soloSinCi, fn ($q) => $q->whereNull('cedula'))
             ->with('dependencia')
             ->withExists('entregasPendientes as tiene_pendientes')
             ->orderBy('nombre', 'ASC')
             ->paginate(10)
             ->withQueryString();
 
+        $totalSinCi = funcionarios::where('estado_funcionario', 1)
+            ->whereNull('cedula')
+            ->count();
+
         $dependencias = dependencias::orderBy('nombre', 'ASC')->get();
 
-        return view('funcionarios.index', compact('funcionarios', 'dependencias'));
+        return view('funcionarios.index', compact('funcionarios', 'dependencias', 'soloSinCi', 'totalSinCi'));
     }
 
     public function create()
@@ -39,12 +47,14 @@ class FuncionariosController extends Controller
         return $this->ejecutarAccion(function () use ($datos): void {
             funcionarios::create([
                 'nombre' => Str::title($datos['nombre']),
+                'cedula' => $datos['cedula'] ?? null,
                 'dependencia_id' => $datos['dependencia_id'],
                 'estado_funcionario' => 1,
             ]);
 
             LoggerService::info('Funcionario registrado', [
                 'nombre' => $datos['nombre'],
+                'cedula' => $datos['cedula'] ?? null,
                 'dependencia_id' => $datos['dependencia_id'],
             ]);
         }, 'funcionarios.index', 'Funcionario registrado exitosamente.', 'No se pudo registrar el funcionario.', 'Error al registrar funcionario', [
@@ -65,7 +75,7 @@ class FuncionariosController extends Controller
 
     public function update(Request $request, funcionarios $funcionario): RedirectResponse
     {
-        $datos = $this->validarFuncionario($request, true);
+        $datos = $this->validarFuncionario($request, true, $funcionario->id);
 
         return $this->ejecutarAccion(function () use ($funcionario, $datos): ?RedirectResponse {
             if ((int) $datos['estado_funcionario'] === 0 && $funcionario->tieneEntregasPendientes()) {
@@ -76,6 +86,7 @@ class FuncionariosController extends Controller
 
             LoggerService::info('Funcionario actualizado', [
                 'nombre' => $datos['nombre'],
+                'cedula' => $datos['cedula'] ?? null,
                 'dependencia_id' => $datos['dependencia_id'],
             ]);
 
@@ -109,10 +120,21 @@ class FuncionariosController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function validarFuncionario(Request $request, bool $incluirEstado = false): array
+    private function validarFuncionario(Request $request, bool $incluirEstado = false, ?int $ignoreId = null): array
     {
+        $cedula = $request->input('cedula');
+        if (is_string($cedula)) {
+            $cedula = trim($cedula);
+            $request->merge(['cedula' => $cedula === '' ? null : $cedula]);
+        }
+
         $reglas = [
             'nombre' => 'required|string|max:120',
+            'cedula' => [
+                'nullable',
+                'digits_between:5,15',
+                Rule::unique('funcionarios', 'cedula')->ignore($ignoreId),
+            ],
             'dependencia_id' => 'required|exists:dependencias,id',
         ];
 
@@ -123,6 +145,8 @@ class FuncionariosController extends Controller
         return $this->validateWithIndexRedirect($request, $reglas, [
             'nombre.required' => 'El nombre del funcionario es obligatorio.',
             'nombre.max' => 'El nombre no puede superar los 120 caracteres.',
+            'cedula.digits_between' => 'La cédula debe contener solo números (entre 5 y 15 dígitos).',
+            'cedula.unique' => 'Ya existe un funcionario registrado con esa cédula.',
             'dependencia_id.required' => 'Debe seleccionar una dependencia.',
             'dependencia_id.exists' => 'La dependencia seleccionada no es válida.',
             'estado_funcionario.required' => 'Debe definir el estado del funcionario.',

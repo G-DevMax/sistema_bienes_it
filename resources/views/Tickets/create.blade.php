@@ -74,8 +74,8 @@
                     @endphp
                     <div class="rounded-2xl border p-4 shadow-md {{ $estilo['contenedor'] }}" role="status">
                         <div class="flex items-start gap-3">
-                            <svg class="w-5 h-5 mt-0.5 shrink-0 {{ $estilo['icono'] }}" fill="none" stroke="currentColor"
-                                viewBox="0 0 24 24" aria-hidden="true">
+                            <svg class="w-5 h-5 mt-0.5 shrink-0 {{ $estilo['icono'] }}" fill="none"
+                                stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                     d="M12 9v2m0 4h.01M10.29 3.86l-7.5 13A1 1 0 003.66 18.5h16.68a1 1 0 00.87-1.5l-7.5-13a1 1 0 00-1.74 0z">
                                 </path>
@@ -109,23 +109,42 @@
                 id="form-ticket-usuario" class="space-y-6">
                 @csrf
 
-                <!-- 1. Buscador de funcionario con TomSelect -->
-                <div>
-                    <label for="funcionario_id" class="block mb-2 text-sm font-semibold text-zinc-200">
-                        ¿Quién solicita el soporte?
-                    </label>
-                    <select id="funcionario_id" name="funcionario_id"
-                        class="searchable-select w-full px-4 py-3 bg-neutral-950 border border-zinc-700 rounded-xl text-white"
-                        placeholder="Escribe tu nombre para buscar..." required>
-                        <option value="" disabled @selected(!old('funcionario_id'))>Escribe tu nombre para buscar...
-                        </option>
-                        @foreach ($funcionarios as $funcionario)
-                            <option value="{{ $funcionario->id }}" @selected((string) old('funcionario_id') === (string) $funcionario->id)>
-                                {{ $funcionario->nombre }}
+                <!-- 1. Identificación del funcionario (por CI o selector según TICKETS_USAR_CEDULA) -->
+                @php
+                    $usarCedula = $usarCedula ?? (bool) config('app.tickets_usar_cedula');
+                @endphp
+                @if ($usarCedula)
+                    <div>
+                        <label for="cedula" class="block mb-2 text-sm font-semibold text-zinc-200">
+                            Ingresa tu Número de Cédula (CI)
+                        </label>
+                        <input type="text" id="cedula" name="cedula" inputmode="numeric" pattern="[0-9]+"
+                            maxlength="15" autocomplete="off" value="{{ old('cedula') }}" placeholder="Ej. 4567890"
+                            class="w-full px-4 py-3 bg-neutral-950 border border-zinc-700 rounded-xl text-white placeholder-zinc-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-600 transition-colors"
+                            required>
+                        <p class="mt-1.5 text-xs text-zinc-400">
+                            Ingresa tu número de cédula solo con números, sin puntos ni guiones.
+                        </p>
+                    </div>
+                @else
+                    <div>
+                        <label for="funcionario_id" class="block mb-2 text-sm font-semibold text-zinc-200">
+                            ¿Quién solicita el soporte?
+                        </label>
+                        <select id="funcionario_id" name="funcionario_id"
+                            class="searchable-select w-full px-4 py-3 bg-neutral-950 border border-zinc-700 rounded-xl text-white"
+                            placeholder="Escribe tu nombre para buscar..." required>
+                            <option value="" disabled @selected(!old('funcionario_id'))>Escribe tu nombre para
+                                buscar...
                             </option>
-                        @endforeach
-                    </select>
-                </div>
+                            @foreach ($funcionarios as $funcionario)
+                                <option value="{{ $funcionario->id }}" @selected((string) old('funcionario_id') === (string) $funcionario->id)>
+                                    {{ $funcionario->nombre }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endif
 
                 <!-- 2. Tipo de problema con botones round -->
                 <fieldset>
@@ -174,10 +193,13 @@
                         if ($detalleOld === 'otro') {
                             $textoDetalleOld = (string) old('descripcion_problema', '');
                         } elseif (is_numeric($detalleOld)) {
-                            $textoDetalleOld = (string) (($detallesProblemas ?? collect())->firstWhere('id', (int) $detalleOld)?->detalle ?? '');
+                            $textoDetalleOld =
+                                (string) (($detallesProblemas ?? collect())->firstWhere('id', (int) $detalleOld)
+                                    ?->detalle ?? '');
                         }
                     }
-                    $bloquearCantidadOld = $mostrarCantidadOld && \App\Models\Tickets\Ticket::esInsumoTinta($tipoOld, $textoDetalleOld);
+                    $bloquearCantidadOld =
+                        $mostrarCantidadOld && \App\Models\Tickets\Ticket::esInsumoTinta($tipoOld, $textoDetalleOld);
                 @endphp
                 <div id="bloque-titulo-problema" @class(['space-y-4', 'hidden' => $esReunionOld])>
                     <div id="bloque-select-detalle" @class(['hidden' => $esConsultaOld])>
@@ -220,8 +242,9 @@
                         <label for="cantidad_insumo" class="block mb-2 text-sm font-semibold text-zinc-200">
                             Especificar cantidad
                         </label>
-                        <input type="number" id="cantidad_insumo" name="cantidad_insumo" min="1" max="{{ $bloquearCantidadOld ? 1 : 12 }}"
-                            step="1" value="{{ $bloquearCantidadOld ? 1 : old('cantidad_insumo', 1) }}"
+                        <input type="number" id="cantidad_insumo" name="cantidad_insumo" min="1"
+                            max="{{ $bloquearCantidadOld ? 1 : 12 }}" step="1"
+                            value="{{ $bloquearCantidadOld ? 1 : old('cantidad_insumo', 1) }}"
                             class="w-full px-4 py-3 bg-neutral-950 border border-zinc-700 rounded-xl text-white placeholder-zinc-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-600 transition-colors read-only:opacity-60 read-only:cursor-not-allowed"
                             @readonly($bloquearCantidadOld) @disabled(!$mostrarCantidadOld)>
                         <p id="ayuda-cantidad-insumo" class="mt-1.5 text-xs text-zinc-400">
@@ -236,7 +259,8 @@
                         <label for="fecha_reunion" class="block mb-2 text-sm font-semibold text-zinc-200">
                             Fecha de la reunión
                         </label>
-                        <input type="date" id="fecha_reunion" name="fecha_reunion" min="{{ now()->toDateString() }}"
+                        <input type="date" id="fecha_reunion" name="fecha_reunion"
+                            min="{{ now()->toDateString() }}"
                             value="{{ old('fecha_reunion', now()->toDateString()) }}"
                             class="w-full px-4 py-3 bg-neutral-950 border border-zinc-700 rounded-xl text-white [color-scheme:dark] focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-600 transition-colors"
                             disabled>

@@ -11,6 +11,9 @@ class MensajePredeterminado extends Model
 {
     use LogsHistory;
 
+    // Límite máximo de plantillas permitidas en el sistema
+    public const MAX_PLANTILLAS = 8;
+
     protected $table = 'mensajes_predeterminados';
 
     protected $fillable = [

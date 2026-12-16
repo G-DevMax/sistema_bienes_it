@@ -18,35 +18,39 @@ use Illuminate\Validation\Rule;
 
 class TicketAvisoController extends Controller
 {
-    public function index(): View
+    private const SECCIONES = ['publicar', 'plantillas', 'historial'];
+
+    public function index(Request $request): View
     {
-        $avisosVigentes = TicketAviso::with(['plantilla', 'publicadoPor'])
-            ->vigentes()
-            ->orderByDesc('created_at')
-            ->get();
+        $seccionSolicitada = (string) $request->query('seccion', 'publicar');
+        $seccion = in_array($seccionSolicitada, self::SECCIONES, true) ? $seccionSolicitada : 'publicar';
 
-        $avisosHistorial = TicketAviso::with(['publicadoPor', 'desactivadoPor'])
-            ->where(function ($query): void {
-                $query->whereNotNull('desactivado_at')
-                    ->orWhere('expira_at', '<=', now());
-            })
-            ->orderByDesc('created_at')
-            ->limit(10)
-            ->get();
+        $datos = ['seccion' => $seccion];
 
-        $plantillas = MensajePredeterminado::query()
-            ->orderByDesc('activo')
-            ->orderBy('titulo')
-            ->get();
+        if ($seccion === 'publicar') {
+            $datos['avisosVigentes'] = TicketAviso::with(['plantilla', 'publicadoPor'])
+                ->vigentes()
+                ->orderByDesc('created_at')
+                ->get();
 
-        $plantillasActivas = $plantillas->where('activo', true)->values();
+            $datos['plantillasActivas'] = MensajePredeterminado::query()
+                ->activos()
+                ->orderBy('titulo')
+                ->get();
+        } elseif ($seccion === 'plantillas') {
+            $datos['plantillas'] = MensajePredeterminado::query()
+                ->orderByDesc('activo')
+                ->orderBy('titulo')
+                ->get();
+        } else {
+            $datos['avisosHistorial'] = TicketAviso::with(['plantilla', 'publicadoPor', 'desactivadoPor'])
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
+                ->paginate(10)
+                ->withQueryString();
+        }
 
-        return view('Tickets.avisos', compact(
-            'avisosVigentes',
-            'avisosHistorial',
-            'plantillas',
-            'plantillasActivas'
-        ));
+        return view('Tickets.avisos', $datos);
     }
 
     public function store(Request $request): RedirectResponse
@@ -74,7 +78,7 @@ class TicketAvisoController extends Controller
         $lock = Cache::lock('tickets_avisos_publicar', 10);
 
         if (! $lock->get()) {
-            return redirect()->route('tickets.avisos.index')
+            return redirect()->route('tickets.avisos.index', ['seccion' => 'publicar'])
                 ->withInput()
                 ->with('error', 'Ya se está procesando la publicación de otro aviso. Intentá nuevamente.');
         }
@@ -110,7 +114,7 @@ class TicketAvisoController extends Controller
             });
 
             if (isset($resultado['error'])) {
-                return redirect()->route('tickets.avisos.index')
+                return redirect()->route('tickets.avisos.index', ['seccion' => 'publicar'])
                     ->withInput()
                     ->with('error', $resultado['error']);
             }
@@ -125,14 +129,14 @@ class TicketAvisoController extends Controller
                 'expira_at' => $aviso->expira_at?->toDateTimeString(),
             ]);
 
-            return redirect()->route('tickets.avisos.index')
+            return redirect()->route('tickets.avisos.index', ['seccion' => 'publicar'])
                 ->with('success', 'Aviso publicado correctamente hasta el '.$aviso->expira_at->format('d/m/Y H:i').'.');
         } catch (\Exception $e) {
             LoggerService::error('Error al publicar aviso de ticket', [
                 'plantilla_id' => $request->input('mensaje_predeterminado_id'),
             ], $e);
 
-            return redirect()->route('tickets.avisos.index')
+            return redirect()->route('tickets.avisos.index', ['seccion' => 'publicar'])
                 ->withInput()
                 ->with('error', $this->mensajeError($e, 'No se pudo publicar el aviso.'));
         } finally {
@@ -143,7 +147,7 @@ class TicketAvisoController extends Controller
     public function desactivar(TicketAviso $aviso): RedirectResponse
     {
         if (! $aviso->estaVigente()) {
-            return redirect()->route('tickets.avisos.index')
+            return redirect()->route('tickets.avisos.index', ['seccion' => 'publicar'])
                 ->with('error', 'Este aviso ya se encuentra vencido o desactivado.');
         }
 
@@ -156,7 +160,7 @@ class TicketAvisoController extends Controller
             LoggerService::info('Aviso de ticket desactivado', [
                 'aviso_id' => $aviso->id,
             ]);
-        }, 'tickets.avisos.index', 'Aviso desactivado correctamente.', 'No se pudo desactivar el aviso.', 'Error al desactivar aviso de ticket', [
+        }, ['tickets.avisos.index', ['seccion' => 'publicar']], 'Aviso desactivado correctamente.', 'No se pudo desactivar el aviso.', 'Error al desactivar aviso de ticket', [
             'aviso_id' => $aviso->id,
         ]);
     }
@@ -164,20 +168,62 @@ class TicketAvisoController extends Controller
     public function storePlantilla(Request $request): RedirectResponse
     {
         $datos = $this->validarPlantilla($request);
+        $rutaPlantillas = ['tickets.avisos.index', ['seccion' => 'plantillas']];
+        $lock = Cache::lock('tickets_plantillas_crear', 10);
 
-        return $this->ejecutarAccion(function () use ($datos): void {
-            $plantilla = MensajePredeterminado::create([
-                'titulo' => trim($datos['titulo']),
-                'mensaje' => trim($datos['mensaje']),
-                'nivel' => $datos['nivel'],
-                'activo' => true,
-            ]);
+        if (! $lock->get()) {
+            return redirect()->route(...$rutaPlantillas)
+                ->withInput()
+                ->with('error', 'Ya se está procesando otra plantilla. Intentá nuevamente.');
+        }
+
+        try {
+            $resultado = DB::transaction(function () use ($datos): array {
+                $total = MensajePredeterminado::query()->lockForUpdate()->count();
+
+                if ($total >= MensajePredeterminado::MAX_PLANTILLAS) {
+                    return [
+                        'error' => 'Ya alcanzaste el límite máximo de '.MensajePredeterminado::MAX_PLANTILLAS.' plantillas predeterminadas. Editá o reutilizá una existente.',
+                    ];
+                }
+
+                $plantilla = MensajePredeterminado::create([
+                    'titulo' => trim($datos['titulo']),
+                    'mensaje' => trim($datos['mensaje']),
+                    'nivel' => $datos['nivel'],
+                    'activo' => true,
+                ]);
+
+                return ['plantilla' => $plantilla];
+            });
+
+            if (isset($resultado['error'])) {
+                return redirect()->route(...$rutaPlantillas)
+                    ->withInput()
+                    ->with('error', $resultado['error']);
+            }
+
+            /** @var MensajePredeterminado $plantilla */
+            $plantilla = $resultado['plantilla'];
 
             LoggerService::info('Plantilla de aviso creada', [
                 'plantilla_id' => $plantilla->id,
                 'titulo' => $plantilla->titulo,
             ]);
-        }, 'tickets.avisos.index', 'Plantilla predeterminada creada correctamente.', 'No se pudo crear la plantilla predeterminada.', 'Error al crear plantilla de aviso');
+
+            return redirect()->route(...$rutaPlantillas)
+                ->with('success', 'Plantilla predeterminada creada correctamente.');
+        } catch (\Exception $e) {
+            LoggerService::error('Error al crear plantilla de aviso', [
+                'titulo' => $request->input('titulo'),
+            ], $e);
+
+            return redirect()->route(...$rutaPlantillas)
+                ->withInput()
+                ->with('error', $this->mensajeError($e, 'No se pudo crear la plantilla predeterminada.'));
+        } finally {
+            $lock->release();
+        }
     }
 
     public function updatePlantilla(Request $request, MensajePredeterminado $plantilla): RedirectResponse
@@ -194,7 +240,7 @@ class TicketAvisoController extends Controller
             LoggerService::info('Plantilla de aviso actualizada', [
                 'plantilla_id' => $plantilla->id,
             ]);
-        }, 'tickets.avisos.index', 'Plantilla predeterminada actualizada.', 'No se pudo actualizar la plantilla.', 'Error al actualizar plantilla de aviso', [
+        }, ['tickets.avisos.index', ['seccion' => 'plantillas']], 'Plantilla predeterminada actualizada.', 'No se pudo actualizar la plantilla.', 'Error al actualizar plantilla de aviso', [
             'plantilla_id' => $plantilla->id,
         ]);
     }
@@ -213,7 +259,7 @@ class TicketAvisoController extends Controller
                 'plantilla_id' => $plantilla->id,
                 'activo' => $nuevoEstado,
             ]);
-        }, 'tickets.avisos.index', $mensaje, 'No se pudo cambiar el estado de la plantilla.', 'Error al cambiar estado de plantilla', [
+        }, ['tickets.avisos.index', ['seccion' => 'plantillas']], $mensaje, 'No se pudo cambiar el estado de la plantilla.', 'Error al cambiar estado de plantilla', [
             'plantilla_id' => $plantilla->id,
         ]);
     }

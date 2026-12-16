@@ -2,9 +2,8 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
-use Illuminate\Database\Seeder;
 use App\Models\funcionarios;
+use Illuminate\Database\Seeder;
 
 class FuncionariosSeeder extends Seeder
 {
@@ -13,18 +12,24 @@ class FuncionariosSeeder extends Seeder
      */
     public function run(): void
     {
-        $funcionario = new funcionarios();
-        $funcionario->nombre = "Carlitos Bierdemann";
+        $funcionario = new funcionarios;
+        $funcionario->nombre = 'Carlitos Bierdemann';
+        $funcionario->cedula = '1000001';
+        $funcionario->cedula = "1000001";
         $funcionario->dependencia_id = 1;
         $funcionario->save();
 
-        $funcionario = new funcionarios();
-        $funcionario->nombre = "Juan Perez";
+        $funcionario = new funcionarios;
+        $funcionario->nombre = 'Juan Perez';
+        $funcionario->cedula = '1000002';
+        $funcionario->cedula = "1000002";
         $funcionario->dependencia_id = 2;
         $funcionario->save();
 
-        $funcionario = new funcionarios();
-        $funcionario->nombre = "Nacho Bogarin";
+        $funcionario = new funcionarios;
+        $funcionario->nombre = 'Nacho Bogarin';
+        $funcionario->cedula = '1000003';
+        $funcionario->cedula = "1000003";
         $funcionario->dependencia_id = 3;
         $funcionario->save();
     }
