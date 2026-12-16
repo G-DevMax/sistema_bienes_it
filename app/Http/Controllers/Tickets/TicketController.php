@@ -207,6 +207,24 @@ class TicketController extends Controller
         return $this->mostrarFormularioCreacion('Tickets.create', compact('avisosVigentes', 'usarCedula'), ! $usarCedula);
     }
 
+    public function buscarFuncionarioPorCedula(Request $request): JsonResponse
+    {
+        if (! config('app.tickets_usar_cedula')) {
+            abort(404);
+        }
+
+        $cedula = trim((string) $request->query('cedula', ''));
+        if (preg_match('/^\d{5,15}$/', $cedula) !== 1) {
+            return response()->json(['nombre' => null]);
+        }
+
+        $nombre = funcionarios::where('cedula', $cedula)
+            ->where('estado_funcionario', 1)
+            ->value('nombre');
+
+        return response()->json(['nombre' => $nombre]);
+    }
+
     public function createManual(): View
     {
         return $this->mostrarFormularioCreacion('Tickets.create_manual');
@@ -234,8 +252,8 @@ class TicketController extends Controller
 
     public function storeManual(Request $request): RedirectResponse
     {
-        return $this->procesarCreacion($request, 'tickets.create-manual', 'Error al crear ticket manual', fn(Ticket $ticket): RedirectResponse => redirect()->route('tickets.index')
-            ->with('success', 'Ticket #' . $ticket->numero_ticket . ' creado exitosamente.'));
+        return $this->procesarCreacion($request, 'tickets.create-manual', 'Error al crear ticket manual', fn (Ticket $ticket): RedirectResponse => redirect()->route('tickets.index')
+            ->with('success', 'Ticket #'.$ticket->numero_ticket.' creado exitosamente.'));
     }
 
     /**
@@ -278,7 +296,7 @@ class TicketController extends Controller
      */
     private function validarTicket(Request $request, bool $usarCedula = false): array
     {
-        $soporteEmail = config('soporte.email'); # se obtiene el correo desde archivo de configuración
+        $soporteEmail = config('soporte.email'); // se obtiene el correo desde archivo de configuración
 
         if ($usarCedula && is_string($request->input('cedula'))) {
             $request->merge(['cedula' => trim($request->input('cedula'))]);
@@ -338,7 +356,7 @@ class TicketController extends Controller
                 'nullable',
                 'integer',
                 'min:1',
-                'max:' . $maxCantidadInsumo,
+                'max:'.$maxCantidadInsumo,
             ],
             'fecha_reunion' => [Rule::requiredIf($esReunion), 'nullable', 'date', 'after_or_equal:2026-01-01'],
             'horario_reunion' => [Rule::requiredIf($esReunion), 'nullable', 'string', 'max:100'],
@@ -362,7 +380,7 @@ class TicketController extends Controller
             'funcionario_id.exists' => 'El funcionario seleccionado no es válido o está inactivo.',
             'cedula.required' => 'Debe ingresar su número de cédula.',
             'cedula.digits_between' => 'La cédula debe contener solo números (entre 5 y 15 dígitos).',
-            'cedula.exists' => 'No se encontró un funcionario/a activo con esa cédula, verifique su CI  o contacte a ' . $soporteEmail . ' para registrarte si falta.',
+            'cedula.exists' => 'No se encontró un funcionario/a activo con esa cédula, verifique su CI  o contacte a '.$soporteEmail.' para registrarte si falta.',
             'tipo_problema.required' => 'Debe seleccionar el tipo de problema.',
             'tipo_problema.enum' => 'El tipo de problema seleccionado no es válido.',
             'detalle_id.exists' => 'El problema común seleccionado no corresponde al tipo de problema indicado.',
@@ -415,15 +433,15 @@ class TicketController extends Controller
             return null;
         }
 
-        $subcarpeta = 'uploads/tickets/' . now()->format('Y/m');
+        $subcarpeta = 'uploads/tickets/'.now()->format('Y/m');
         $directorio = public_path($subcarpeta);
         File::ensureDirectoryExists($directorio);
 
         $extension = $archivo->extension() ?: 'jpg';
-        $nombreArchivo = uniqid() . '.' . $extension;
+        $nombreArchivo = uniqid().'.'.$extension;
         $archivo->move($directorio, $nombreArchivo);
 
-        return '/' . $subcarpeta . '/' . $nombreArchivo;
+        return '/'.$subcarpeta.'/'.$nombreArchivo;
     }
 
     /**
@@ -447,7 +465,7 @@ class TicketController extends Controller
 
         $ticket = retry(
             3,
-            fn(): Ticket => DB::transaction(function () use ($datos, $detalle, $descripcion): Ticket {
+            fn (): Ticket => DB::transaction(function () use ($datos, $detalle, $descripcion): Ticket {
                 $ticket = Ticket::create([
                     'funcionario_id' => $datos['funcionario_id'],
                     'tipo_problema' => $datos['tipo_problema'],
@@ -468,7 +486,7 @@ class TicketController extends Controller
 
                 return $ticket;
             }),
-            when: fn(\Throwable $e): bool => $e instanceof UniqueConstraintViolationException
+            when: fn (\Throwable $e): bool => $e instanceof UniqueConstraintViolationException
         );
 
         LoggerService::info('Ticket creado', [
@@ -503,7 +521,7 @@ class TicketController extends Controller
         $datos = $request->validate([
             'asignado_a' => [
                 'required',
-                Rule::exists('users', 'id')->where(fn($q) => $q
+                Rule::exists('users', 'id')->where(fn ($q) => $q
                     ->where('estado_user', 1)
                     ->whereIn('rol_id', [rol::ADMIN, rol::TECNICO_TERCERIZADO])),
             ],
@@ -530,7 +548,7 @@ class TicketController extends Controller
                 TicketHistory::create([
                     'ticket_id' => $ticketBloqueado->id,
                     'funcionario_id' => $ticketBloqueado->funcionario_id,
-                    'accion' => 'Ticket asignado a ' . $tecnico->name,
+                    'accion' => 'Ticket asignado a '.$tecnico->name,
                     'responsable_id' => Auth::id(),
                     'fecha' => now()->toDateString(),
                 ]);
@@ -614,8 +632,8 @@ class TicketController extends Controller
                 ]);
 
                 $accion = $solucion !== null
-                    ? 'Ticket cerrado (' . $solucion->solucion . ')' . ($observacion !== null ? ': ' . $observacion : '')
-                    : 'Ticket cerrado: ' . $observacion;
+                    ? 'Ticket cerrado ('.$solucion->solucion.')'.($observacion !== null ? ': '.$observacion : '')
+                    : 'Ticket cerrado: '.$observacion;
 
                 TicketHistory::create([
                     'ticket_id' => $ticketBloqueado->id,
@@ -641,7 +659,7 @@ class TicketController extends Controller
                 'informe_id' => $informe?->id,
             ]);
 
-            return 'Ticket cerrado exitosamente y registrado en Informes (#' . $informe->id . ').';
+            return 'Ticket cerrado exitosamente y registrado en Informes (#'.$informe->id.').';
         }, ['tickets.show', $ticket], 'Ticket cerrado exitosamente.', 'No se pudo cerrar el ticket.', 'Error al cerrar ticket', [
             'ticket_id' => $ticket->id,
         ]);
@@ -674,7 +692,7 @@ class TicketController extends Controller
                 ->orderBy('funcionarios.nombre')
                 ->limit(8)
                 ->get()
-                ->map(fn($fila): array => [
+                ->map(fn ($fila): array => [
                     'label' => (string) $fila->label,
                     'total' => (int) $fila->total,
                 ])
@@ -693,16 +711,16 @@ class TicketController extends Controller
             ->groupBy('tipo_problema')
             ->pluck('total', 'tipo_problema');
 
-        $filas = array_map(fn(string $tipo): array => [
+        $filas = array_map(fn (string $tipo): array => [
             'label' => $tipo,
             'total' => (int) ($conteos[$tipo] ?? 0),
         ], TipoProblema::values());
 
-        usort($filas, static fn(array $a, array $b): int => $b['total'] <=> $a['total']);
+        usort($filas, static fn (array $a, array $b): int => $b['total'] <=> $a['total']);
 
         return [
             'filas' => $filas,
-            'colores' => array_map(static fn(array $fila): string => Ticket::colorTipo($fila['label']), $filas),
+            'colores' => array_map(static fn (array $fila): string => Ticket::colorTipo($fila['label']), $filas),
             'totalMes' => array_sum(array_column($filas, 'total')),
         ];
     }

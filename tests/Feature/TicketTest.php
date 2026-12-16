@@ -1681,9 +1681,27 @@ class TicketTest extends TestCase
         $this->get(route('tickets.create'))
             ->assertOk()
             ->assertSee('name="cedula"', false)
+            ->assertSee('id="ayuda-cedula"', false)
             ->assertDontSee('searchable-select', false)
             ->assertDontSee($funcActivo->nombre)
             ->assertDontSee($funcOtro->nombre);
+
+        // Búsqueda de verificación por CI: devuelve nombre solo para activo y null en otros casos
+        $this->getJson(route('tickets.buscar-funcionario', ['cedula' => $ciActiva]))
+            ->assertOk()
+            ->assertExactJson(['nombre' => $funcActivo->nombre]);
+
+        foreach (['4.567.890', '999999999', $ciInactiva] as $ciSinResultado) {
+            $this->getJson(route('tickets.buscar-funcionario', ['cedula' => $ciSinResultado]))
+                ->assertOk()
+                ->assertExactJson(['nombre' => null]);
+        }
+
+        // Con flag desactivado el endpoint no expone datos
+        config(['app.tickets_usar_cedula' => false]);
+        $this->getJson(route('tickets.buscar-funcionario', ['cedula' => $ciActiva]))
+            ->assertNotFound();
+        config(['app.tickets_usar_cedula' => true]);
 
         // Rechaza CI no numérica, inexistente o de funcionario inactivo
         foreach (['4.567.890', '999999999', $ciInactiva] as $ciInvalida) {

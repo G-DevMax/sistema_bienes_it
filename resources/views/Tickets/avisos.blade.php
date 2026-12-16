@@ -270,7 +270,7 @@
                             </div>
                             <div>
                                 <label for="plantilla_nivel" class="block mb-1.5 text-xs font-medium text-white/80">Nivel
-                                    sugerido</label>
+                                    de importancia</label>
                                 <select id="plantilla_nivel" name="nivel" class="{{ $select }} !py-2.5 text-sm"
                                     required>
                                     @foreach (\App\Models\Tickets\TicketAviso::NIVELES as $nivel)

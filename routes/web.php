@@ -22,6 +22,9 @@ Route::get('/', function () {
 
 // Formulario público de tickets para funcionarios (sin inicio de sesión)
 Route::get('tickets/crear', [TicketController::class, 'create'])->name('tickets.create');
+Route::get('tickets/buscar-funcionario', [TicketController::class, 'buscarFuncionarioPorCedula'])
+    ->name('tickets.buscar-funcionario')
+    ->middleware('throttle:30,1');
 Route::get('tickets/creado', [TicketController::class, 'visual'])->name('tickets.visual');
 Route::post('tickets', [TicketController::class, 'store'])->name('tickets.store')->middleware('throttle:5,1');
 
@@ -121,7 +124,6 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
             Route::post('tickets/recordatorios', [TicketRecordatorioController::class, 'store'])->name('tickets.recordatorios.store');
             Route::post('tickets/recordatorios/{recordatorio}/cerrar', [TicketRecordatorioController::class, 'cerrar'])->name('tickets.recordatorios.cerrar');
         });
-
 
         // modulo de gestion de tickets
         Route::get('tickets/{ticket}', [TicketController::class, 'show'])

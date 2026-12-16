@@ -120,9 +120,12 @@
                         </label>
                         <input type="text" id="cedula" name="cedula" inputmode="numeric" pattern="[0-9]+"
                             maxlength="15" autocomplete="off" value="{{ old('cedula') }}" placeholder="Ej. 4567890"
+                            data-url-buscar="{{ route('tickets.buscar-funcionario') }}"
                             class="w-full px-4 py-3 bg-neutral-950 border border-zinc-700 rounded-xl text-white placeholder-zinc-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-600 transition-colors"
                             required>
-                        <p class="mt-1.5 text-xs text-zinc-400">
+                        <p id="ayuda-cedula"
+                            data-texto-default="Ingresa tu número de cédula solo con números, sin puntos ni guiones."
+                            class="mt-1.5 text-xs text-zinc-400">
                             Ingresa tu número de cédula solo con números, sin puntos ni guiones.
                         </p>
                     </div>

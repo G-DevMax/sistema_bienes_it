@@ -640,3 +640,76 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 });
+
+// Verificación de nombre del funcionario al escribir la cédula en el formulario público de tickets
+document.addEventListener('DOMContentLoaded', () => {
+    const inputCedula = document.getElementById('cedula');
+    const ayudaCedula = document.getElementById('ayuda-cedula');
+    const urlBuscar = inputCedula?.dataset.urlBuscar;
+
+    if (!inputCedula || !ayudaCedula || !urlBuscar) {
+        return;
+    }
+
+    const textoDefault = ayudaCedula.dataset.textoDefault || ayudaCedula.textContent.trim();
+    let timer = null;
+    let controlador = null;
+
+    const mostrarDefault = () => {
+        ayudaCedula.textContent = textoDefault;
+        ayudaCedula.className = 'mt-1.5 text-xs text-zinc-400';
+    };
+
+    const mostrarNombre = (nombre) => {
+        ayudaCedula.textContent = nombre;
+        ayudaCedula.className = 'mt-2 text-base font-semibold text-white';
+    };
+
+    const consultar = async () => {
+        const valor = inputCedula.value.trim();
+
+        if (!/^\d{5,15}$/.test(valor)) {
+            controlador?.abort();
+            mostrarDefault();
+            return;
+        }
+
+        controlador?.abort();
+        controlador = new AbortController();
+
+        try {
+            const res = await fetch(`${urlBuscar}?cedula=${encodeURIComponent(valor)}`, {
+                headers: { Accept: 'application/json' },
+                signal: controlador.signal,
+            });
+            if (!res.ok) {
+                mostrarDefault();
+                return;
+            }
+            const datos = await res.json();
+            if (datos?.nombre) {
+                mostrarNombre(datos.nombre);
+            } else {
+                mostrarDefault();
+            }
+        } catch (error) {
+            if (error?.name !== 'AbortError') {
+                mostrarDefault();
+            }
+        }
+    };
+
+    inputCedula.addEventListener('input', () => {
+        clearTimeout(timer);
+        if (!/^\d{5,15}$/.test(inputCedula.value.trim())) {
+            controlador?.abort();
+            mostrarDefault();
+            return;
+        }
+        timer = setTimeout(consultar, 300);
+    });
+
+    if (inputCedula.value.trim() !== '') {
+        consultar();
+    }
+});
