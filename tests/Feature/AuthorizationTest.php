@@ -531,4 +531,59 @@ class AuthorizationTest extends TestCase
         $this->assertStringContainsString(route('funcionarios.index'), $htmlSupervisor);
         $this->assertStringNotContainsString(route('usuarios.index'), $htmlSupervisor);
     }
+
+    public function test_sidebar_vertical_muestra_modulos_funciones_perfil_sin_sufijo_ti_y_rol_sin_prefijo(): void
+    {
+        $tecnico = new User([
+            'name' => 'Gustavo Martinez (Ti)',
+            'email' => 'gustavo@example.com',
+            'rol_id' => rol::TECNICO_TERCERIZADO,
+        ]);
+        $tecnico->id = 50;
+
+        $this->assertSame('Gustavo Martinez', $tecnico->nombreParaMostrar());
+        $this->assertSame('GM', $tecnico->iniciales());
+        $this->assertSame('Técnico Tercerizado', $tecnico->nombreRol());
+
+        $admin = new User([
+            'name' => 'Carlos Gómez',
+            'email' => 'carlos@example.com',
+            'rol_id' => rol::ADMIN,
+        ]);
+        $admin->id = 1;
+        $this->assertSame('CG', $admin->iniciales());
+        $this->assertSame('Administrador IT', $admin->nombreRol());
+
+        // Técnico en Tickets: ve Tickets IT e Informes IT en Módulos, pero NO Bienes IT
+        $this->be($tecnico);
+        $routeTickets = app('router')->getRoutes()->getByName('tickets.dashboard');
+        $requestTickets = Request::create('/tickets', 'GET');
+        $requestTickets->setRouteResolver(fn () => $routeTickets);
+        app()->instance('request', $requestTickets);
+
+        $htmlTecnico = view('layouts.app')->render();
+        $this->assertStringContainsString('id="app-sidebar"', $htmlTecnico);
+        $this->assertStringContainsString('id="btn-toggle-sidebar"', $htmlTecnico);
+        $this->assertStringContainsString('id="btn-abrir-sidebar"', $htmlTecnico);
+        $this->assertStringContainsString('Módulos', $htmlTecnico);
+        $this->assertStringContainsString('Funciones', $htmlTecnico);
+        $this->assertStringContainsString('Tickets IT', $htmlTecnico);
+        $this->assertStringContainsString('Informes IT', $htmlTecnico);
+        $this->assertStringNotContainsString('Bienes IT (FC11)', $htmlTecnico);
+        $this->assertStringContainsString('Gustavo Martinez', $htmlTecnico);
+        $this->assertStringNotContainsString('(Ti)', $htmlTecnico);
+        $this->assertStringContainsString('GM', $htmlTecnico);
+        $this->assertStringContainsString('Técnico Tercerizado', $htmlTecnico);
+        $this->assertStringNotContainsString('Rol:', $htmlTecnico);
+        $this->assertStringContainsString('Cerrar Sesión', $htmlTecnico);
+
+        // Admin ve los 3 módulos y su rol directo sin prefijo
+        $this->be($admin);
+        $htmlAdmin = view('layouts.app')->render();
+        $this->assertStringContainsString('Tickets IT', $htmlAdmin);
+        $this->assertStringContainsString('Bienes IT (FC11)', $htmlAdmin);
+        $this->assertStringContainsString('Informes IT', $htmlAdmin);
+        $this->assertStringContainsString('Carlos Gómez', $htmlAdmin);
+        $this->assertStringContainsString('Administrador IT', $htmlAdmin);
+    }
 }

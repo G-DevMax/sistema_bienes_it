@@ -20,7 +20,8 @@
             </h1>
             <a href="{{ route('tickets.create') }}"
                 class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:bg-violet-700 text-white text-sm font-semibold transition-colors shrink-0">
-                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                    aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path>
                 </svg>
                 <span>Nuevo ticket</span>
@@ -93,7 +94,7 @@
                                     {{ $ticketActivo->estadoPublico() }}
                                 </span>
                             </div>
-                            <p class="text-sm text-zinc-400">
+                            <p class="text-sm text-zinc-300">
                                 {{ $ticketActivo->tipo_problema }} • Creado el
                                 {{ ($ticketActivo->created_at ?? $ticketActivo->fecha_creacion)?->format('d/m/Y') ?? '—' }}
                             </p>
@@ -119,8 +120,7 @@
                         </div>
                     </article>
                 @empty
-                    <div
-                        class="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 text-sm text-zinc-400 text-center">
+                    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 text-sm text-zinc-400 text-center">
                         No tienes tickets activos en este momento.
                     </div>
                 @endforelse
@@ -129,7 +129,8 @@
             <!-- Sección: Historial de Tickets -->
             <section class="space-y-3" aria-label="Historial de tickets">
                 @php
-                    $mesPickerValor = $mesSeleccionado ?? sprintf('%04d-%02d', max(now()->year, $anioMinimo), now()->month);
+                    $mesPickerValor =
+                        $mesSeleccionado ?? sprintf('%04d-%02d', max(now()->year, $anioMinimo), now()->month);
                 @endphp
 
                 <div class="flex flex-wrap items-center justify-between gap-3">
@@ -162,9 +163,9 @@
                                         d="M19 9l-7 7-7-7"></path>
                                 </svg>
                             </button>
-                            <input type="month" id="input-filtro-mes" name="mes" value="{{ $mesPickerValor }}"
-                                min="{{ $anioMinimo }}-01" max="{{ $anioMaximo }}-12"
-                                data-url-base="{{ route('tickets.mis-tickets') }}"
+                            <input type="month" id="input-filtro-mes" name="mes"
+                                value="{{ $mesPickerValor }}" min="{{ $anioMinimo }}-01"
+                                max="{{ $anioMaximo }}-12" data-url-base="{{ route('tickets.mis-tickets') }}"
                                 data-cedula="{{ $cedulaBuscada }}"
                                 class="absolute inset-0 opacity-0 w-full h-full cursor-pointer z-10"
                                 title="Seleccionar mes para filtrar">
@@ -179,48 +180,51 @@
                     </div>
                 </div>
 
-                <div class="bg-zinc-900 border border-zinc-800 rounded-2xl shadow-xl overflow-hidden">
-                    <div class="overflow-x-auto">
+                <div
+                    class="md:bg-zinc-900 md:border md:border-zinc-800 md:rounded-2xl md:shadow-xl md:overflow-hidden">
+                    <!-- Vista tabla (escritorio) -->
+                    <div class="hidden md:block overflow-x-auto">
                         <table class="w-full text-left border-collapse text-sm">
                             <thead>
                                 <tr class="border-b border-zinc-800 text-zinc-400 text-xs uppercase tracking-wider">
-                                    <th class="px-4 sm:px-6 py-3.5 font-semibold">Código</th>
-                                    <th class="px-4 sm:px-6 py-3.5 font-semibold">Problema</th>
-                                    <th class="px-4 sm:px-6 py-3.5 font-semibold">Fecha</th>
-                                    <th class="px-4 sm:px-6 py-3.5 font-semibold">Estado</th>
-                                    <th class="px-4 sm:px-6 py-3.5 font-semibold text-right">Acción</th>
+                                    <th class="px-6 py-3.5 font-semibold">Código</th>
+                                    <th class="px-6 py-3.5 font-semibold">Problema</th>
+                                    <th class="px-6 py-3.5 font-semibold">Fecha</th>
+                                    <th class="px-6 py-3.5 font-semibold">Estado</th>
+                                    <th class="px-6 py-3.5 font-semibold text-right">Acción</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-zinc-800/80 text-zinc-200">
                                 @forelse ($historialTickets as $ticketHistorial)
                                     <tr class="hover:bg-zinc-800/40 transition-colors">
-                                        <td class="px-4 sm:px-6 py-4 font-bold text-white whitespace-nowrap">
+                                        <td class="px-6 py-4 font-bold text-white whitespace-nowrap">
                                             #{{ $ticketHistorial->numero_ticket }}
                                         </td>
-                                        <td class="px-4 sm:px-6 py-4 text-zinc-300">
+                                        <td class="px-6 py-4 text-zinc-300">
                                             {{ $ticketHistorial->tipo_problema }}
                                         </td>
-                                        <td class="px-4 sm:px-6 py-4 text-zinc-300 whitespace-nowrap">
+                                        <td class="px-6 py-4 text-zinc-300 whitespace-nowrap">
                                             {{ ($ticketHistorial->fecha_creacion ?? $ticketHistorial->created_at)?->format('d/m/Y') ?? '—' }}
                                         </td>
-                                        <td class="px-4 sm:px-6 py-4 whitespace-nowrap">
+                                        <td class="px-6 py-4 whitespace-nowrap">
                                             <span
                                                 class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border {{ $ticketHistorial->badgeEstadoPublico() }}">
                                                 {{ $ticketHistorial->estadoPublico() }}
                                             </span>
                                         </td>
-                                        <td class="px-4 sm:px-6 py-4 text-right whitespace-nowrap">
+                                        <td class="px-6 py-4 text-right whitespace-nowrap">
                                             <a href="{{ route('tickets.seguimiento', $ticketHistorial->numero_ticket) }}"
-                                                class="inline-flex items-center px-3.5 py-1.5 rounded-lg bg-neutral-950 hover:bg-zinc-800 border border-zinc-700 hover:border-indigo-500 text-zinc-200 text-xs sm:text-sm font-medium transition-colors">
+                                                class="inline-flex items-center px-3.5 py-1.5 rounded-lg bg-neutral-950 hover:bg-zinc-800 border border-zinc-700 hover:border-indigo-500 text-zinc-200 text-sm font-medium transition-colors">
                                                 Detalles
                                             </a>
                                         </td>
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="5" class="px-4 sm:px-6 py-10 text-center text-zinc-400">
+                                        <td colspan="5" class="px-6 py-10 text-center text-zinc-400">
                                             @if ($mesSeleccionado)
-                                                No hay tickets resueltos en {{ $nombreMesSimple }} {{ $anio }}.
+                                                No hay tickets resueltos en {{ $nombreMesSimple }}
+                                                {{ $anio }}.
                                             @else
                                                 Aún no tienes tickets resueltos en tu historial.
                                             @endif
@@ -231,7 +235,55 @@
                         </table>
                     </div>
 
-                    @include('layouts.pagination', ['paginator' => $historialTickets])
+                    <!-- Vista tarjetas (móvil) -->
+                    <div class="md:hidden space-y-4">
+                        @forelse ($historialTickets as $ticketHistorial)
+                            <div>
+                                <p class="text-xs font-medium text-zinc-400 mb-1.5 px-1">
+                                    {{ ($ticketHistorial->fecha_creacion ?? $ticketHistorial->created_at)?->format('d/m/Y') ?? '—' }}
+                                </p>
+                                <article
+                                    class="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 shadow-xl flex items-center justify-between gap-4">
+                                    <div class="space-y-1.5 min-w-0">
+                                        <p class="text-base font-bold text-white tracking-tight">
+                                            #{{ $ticketHistorial->numero_ticket }}
+                                        </p>
+                                        <p class="text-sm text-zinc-300 break-words">
+                                            {{ $ticketHistorial->tipo_problema }}
+                                        </p>
+                                        <div class="pt-0.5">
+                                            <span
+                                                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border {{ $ticketHistorial->badgeEstadoPublico() }}">
+                                                {{ $ticketHistorial->estadoPublico() }}
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <a href="{{ route('tickets.seguimiento', $ticketHistorial->numero_ticket) }}"
+                                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-neutral-950 hover:bg-zinc-800 border border-zinc-700 hover:border-indigo-500 text-zinc-100 text-sm font-semibold transition-colors shrink-0">
+                                        <span>Detalles</span>
+                                        <svg class="w-4 h-4 text-zinc-400 shrink-0" fill="none"
+                                            stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                d="M9 5l7 7-7 7"></path>
+                                        </svg>
+                                    </a>
+                                </article>
+                            </div>
+                        @empty
+                            <div
+                                class="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 text-center text-sm text-zinc-400">
+                                @if ($mesSeleccionado)
+                                    No hay tickets resueltos en {{ $nombreMesSimple }} {{ $anio }}.
+                                @else
+                                    Aún no tienes tickets resueltos en tu historial.
+                                @endif
+                            </div>
+                        @endforelse
+                    </div>
+
+                    <div class="mt-2 md:mt-0 [&>div]:border-t-0 md:[&>div]:border-t">
+                        @include('layouts.pagination', ['paginator' => $historialTickets])
+                    </div>
                 </div>
             </section>
         @endif
@@ -265,7 +317,8 @@
                 if (!valor) {
                     return;
                 }
-                if ((inputFiltroMes.min && valor < inputFiltroMes.min) || (inputFiltroMes.max && valor > inputFiltroMes.max)) {
+                if ((inputFiltroMes.min && valor < inputFiltroMes.min) || (inputFiltroMes.max && valor >
+                        inputFiltroMes.max)) {
                     return;
                 }
                 const params = new URLSearchParams({

@@ -72,6 +72,57 @@ class User extends Authenticatable
     }
 
     /**
+     * Devuelve el nombre del usuario sin el sufijo operativo "(Ti)" usado en cuentas técnicas.
+     */
+    public function nombreParaMostrar(): string
+    {
+        $limpio = preg_replace('/\s*\(\s*ti\s*\)\s*/iu', ' ', (string) $this->name) ?? (string) $this->name;
+        $limpio = trim((string) preg_replace('/\s+/u', ' ', $limpio));
+
+        return $limpio !== '' ? $limpio : trim((string) $this->name);
+    }
+
+    /**
+     * Genera hasta 2 iniciales a partir del nombre limpio (sin "(Ti)").
+     */
+    public function iniciales(): string
+    {
+        $partes = preg_split('/\s+/u', $this->nombreParaMostrar(), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        if ($partes === []) {
+            return 'US';
+        }
+
+        if (count($partes) === 1) {
+            return mb_strtoupper(mb_substr($partes[0], 0, 2, 'UTF-8'), 'UTF-8');
+        }
+
+        return mb_strtoupper(
+            mb_substr($partes[0], 0, 1, 'UTF-8').mb_substr($partes[1], 0, 1, 'UTF-8'),
+            'UTF-8'
+        );
+    }
+
+    /**
+     * Devuelve la etiqueta del rol sin disparar consultas adicionales en cada render del layout.
+     */
+    public function nombreRol(): string
+    {
+        if ($this->relationLoaded('rol') && $this->rol !== null) {
+            return (string) $this->rol->nombre;
+        }
+
+        return match ((int) $this->rol_id) {
+            rol::ADMIN => 'Administrador IT',
+            rol::SUPERVISOR => 'Supervisor IT',
+            rol::DIRECTOR => 'Director/Jefe de Área',
+            rol::FUNCIONARIO => 'Funcionario',
+            rol::TECNICO_TERCERIZADO => 'Técnico Tercerizado',
+            default => 'Usuario',
+        };
+    }
+
+    /**
      * The attributes that should be hidden for serialization.
      *
      * @var list<string>

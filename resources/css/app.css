@@ -188,3 +188,84 @@ select option:disabled {
     transform: translateY(-50%);
     pointer-events: none;
 }
+
+/* ==========================================================================
+   Sidebar Vertical Compacto / Desplegable
+   ========================================================================== */
+.sidebar-tooltip {
+    display: none;
+}
+
+@media (min-width: 768px) {
+    html[data-sidebar-collapsed="true"] #app-sidebar {
+        width: 5rem;
+        overflow: visible;
+    }
+
+    html[data-sidebar-collapsed="true"] #app-sidebar .sidebar-scroll {
+        overflow: visible;
+    }
+
+    html[data-sidebar-collapsed="true"] #app-sidebar .sidebar-header {
+        padding-left: 0.75rem;
+        padding-right: 0.75rem;
+        gap: 0.25rem;
+    }
+
+    html[data-sidebar-collapsed="true"] #app-sidebar .sidebar-brand-full,
+    html[data-sidebar-collapsed="true"] #app-sidebar .sidebar-label,
+    html[data-sidebar-collapsed="true"] #app-sidebar .sidebar-section-title,
+    html[data-sidebar-collapsed="true"] #app-sidebar .sidebar-profile-text {
+        display: none;
+    }
+
+    html[data-sidebar-collapsed="true"] #app-sidebar .sidebar-brand-compact {
+        display: inline-block;
+    }
+
+    html[data-sidebar-collapsed="true"] #app-sidebar .sidebar-item {
+        justify-content: center;
+        padding-left: 0;
+        padding-right: 0;
+    }
+
+    html[data-sidebar-collapsed="true"] #app-sidebar .sidebar-profile {
+        justify-content: center;
+        padding-left: 0;
+        padding-right: 0;
+    }
+
+    html[data-sidebar-collapsed="true"] #app-sidebar .sidebar-toggle-icon {
+        transform: rotate(180deg);
+    }
+
+    html[data-sidebar-collapsed="true"] #app-sidebar [data-recordatorios-badge] {
+        position: absolute;
+        top: 0.2rem;
+        right: 0.35rem;
+        margin-left: 0;
+        min-width: 1.1rem;
+        height: 1.1rem;
+        padding: 0 0.25rem;
+        font-size: 0.65rem;
+    }
+
+    html[data-sidebar-collapsed="true"] #app-sidebar .sidebar-tooltip {
+        display: block;
+        position: absolute;
+        left: calc(100% + 0.75rem);
+        top: 50%;
+        transform: translateY(-50%) translateX(-4px);
+        opacity: 0;
+        pointer-events: none;
+        white-space: nowrap;
+        z-index: 60;
+        transition: opacity 0.15s ease, transform 0.15s ease;
+    }
+
+    html[data-sidebar-collapsed="true"] #app-sidebar .group:hover > .sidebar-tooltip,
+    html[data-sidebar-collapsed="true"] #app-sidebar .group:focus-visible > .sidebar-tooltip {
+        opacity: 1;
+        transform: translateY(-50%) translateX(0);
+    }
+}

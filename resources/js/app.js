@@ -505,7 +505,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             const span = document.createElement('span');
             span.setAttribute('data-recordatorios-badge', '');
-            span.className = 'inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded-full bg-amber-500 text-slate-950 text-xs font-bold leading-none';
+            span.className = 'ml-auto inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded-full bg-amber-500 text-slate-950 text-xs font-bold leading-none';
             span.textContent = String(badge);
             boton.appendChild(span);
         });
@@ -712,4 +712,68 @@ document.addEventListener('DOMContentLoaded', () => {
     if (inputCedula.value.trim() !== '') {
         consultar();
     }
+});
+
+// Control del sidebar vertical (colapso persistente en escritorio y cajón deslizable en móvil)
+document.addEventListener('DOMContentLoaded', () => {
+    const sidebar = document.getElementById('app-sidebar');
+    if (!sidebar) {
+        return;
+    }
+
+    const btnToggle = document.getElementById('btn-toggle-sidebar');
+    const btnAbrir = document.getElementById('btn-abrir-sidebar');
+    const btnCerrar = document.getElementById('btn-cerrar-sidebar');
+    const backdrop = document.getElementById('sidebar-backdrop');
+
+    const sincronizarToggleDesktop = () => {
+        const colapsado = document.documentElement.dataset.sidebarCollapsed === 'true';
+        btnToggle?.setAttribute('aria-expanded', String(!colapsado));
+    };
+
+    const setMenuMovil = (abierto) => {
+        if (abierto) {
+            sidebar.dataset.mobileOpen = 'true';
+            sidebar.classList.remove('-translate-x-full');
+            sidebar.classList.add('translate-x-0');
+            backdrop?.classList.remove('hidden');
+            document.body.classList.add('overflow-hidden', 'md:overflow-auto');
+        } else {
+            delete sidebar.dataset.mobileOpen;
+            sidebar.classList.add('-translate-x-full');
+            sidebar.classList.remove('translate-x-0');
+            backdrop?.classList.add('hidden');
+            document.body.classList.remove('overflow-hidden', 'md:overflow-auto');
+        }
+        btnAbrir?.setAttribute('aria-expanded', String(abierto));
+    };
+
+    btnToggle?.addEventListener('click', () => {
+        const colapsado = document.documentElement.dataset.sidebarCollapsed === 'true';
+        if (colapsado) {
+            delete document.documentElement.dataset.sidebarCollapsed;
+        } else {
+            document.documentElement.dataset.sidebarCollapsed = 'true';
+        }
+        try {
+            localStorage.setItem('infradesk_sidebar_collapsed', colapsado ? '0' : '1');
+        } catch (_) {}
+        sincronizarToggleDesktop();
+    });
+
+    btnAbrir?.addEventListener('click', () => setMenuMovil(true));
+    btnCerrar?.addEventListener('click', () => setMenuMovil(false));
+    backdrop?.addEventListener('click', () => setMenuMovil(false));
+
+    sidebar.querySelectorAll('[data-abrir-recordatorios]').forEach((btn) => {
+        btn.addEventListener('click', () => setMenuMovil(false));
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && sidebar.dataset.mobileOpen === 'true') {
+            setMenuMovil(false);
+        }
+    });
+
+    sincronizarToggleDesktop();
 });
