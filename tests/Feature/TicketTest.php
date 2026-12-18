@@ -1059,14 +1059,24 @@ class TicketTest extends TestCase
             ->firstOrFail();
 
         $respuesta->assertOk();
-        $respuesta->assertSee('Ticket Registrado');
+        $respuesta->assertSee('Estado del Ticket');
+        $respuesta->assertSee('Ver mis tickets');
+        $respuesta->assertSee(route('tickets.mis-tickets'), false);
         $respuesta->assertSee('#'.$ticket->numero_ticket);
         $respuesta->assertSee('data-ticket-numero="'.$ticket->numero_ticket.'"', false);
-        $respuesta->assertSee('fue creado exitosamente, en breve un técnico asistirá su problema.');
+        $respuesta->assertSee('Ticket creado exitosamente. En breve un técnico atenderá tu solicitud.');
+        $respuesta->assertSee('Recibido');
+        $respuesta->assertSee('Asignado');
+        $respuesta->assertSee('Resuelto');
+        $respuesta->assertSee($funcionario->nombre);
+        $respuesta->assertSee('Fecha de cierre');
+        $respuesta->assertSee('Pendiente de asignación');
+        $respuesta->assertSee('Actualizar estado');
+        $respuesta->assertSee(route('tickets.estado-publico', $ticket->numero_ticket), false);
         $respuesta->assertSee('Crear otro ticket');
         $respuesta->assertSee(route('tickets.create'), false);
-        $respuesta->assertSee('Copiar número de ticket');
-        $respuesta->assertSee('Número de ticket copiado');
+        $respuesta->assertSee('Copiar código');
+        $respuesta->assertSee('Código copiado');
         $respuesta->assertSee('bg-neutral-950', false);
         $respuesta->assertSee('bg-indigo-600', false);
         $respuesta->assertDontSee('backdrop-blur', false);
@@ -1755,5 +1765,232 @@ class TicketTest extends TestCase
             'funcionario_id' => $funcOtro->id,
             'descripcion_problema' => $descripcionManual,
         ]);
+    }
+
+    public function test_vista_estado_publico_y_polling_reflejan_cambios_del_tecnico_y_muestran_nombre_y_cierre(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+
+        $dependencia = dependencias::withoutEvents(
+            fn (): dependencias => dependencias::create(['nombre' => 'Dep Estado '.uniqid()])
+        );
+        $ci = (string) random_int(40000000, 49999999);
+        $funcionario = funcionarios::withoutEvents(fn (): funcionarios => funcionarios::create([
+            'nombre' => 'María López '.uniqid(),
+            'cedula' => $ci,
+            'dependencia_id' => $dependencia->id,
+            'estado_funcionario' => 1,
+        ]));
+        $tecnico = User::withoutEvents(fn (): User => User::factory()->create([
+            'name' => 'Juan Pérez',
+            'rol_id' => rol::TECNICO_TERCERIZADO,
+            'estado_user' => 1,
+        ]));
+
+        $ticket = Ticket::create([
+            'funcionario_id' => $funcionario->id,
+            'tipo_problema' => 'Impresora/Escáner',
+            'descripcion_problema' => 'Impresora del piso 2 con luz parpadeante',
+            'estado' => Ticket::ESTADO_PENDIENTE,
+            'fecha_creacion' => '2026-12-18',
+        ]);
+
+        // 1. Pendiente -> Recibido (abierto, muestra nombre y NO la CI)
+        $this->get(route('tickets.seguimiento', $ticket->numero_ticket))
+            ->assertOk()
+            ->assertSee('#'.$ticket->numero_ticket)
+            ->assertSee('Recibido')
+            ->assertSee($funcionario->nombre)
+            ->assertDontSee($ci)
+            ->assertSee('Pendiente de asignación')
+            ->assertSee('Fecha de cierre')
+            ->assertSee('data-cerrado="0"', false)
+            ->assertDontSee('Ticket creado exitosamente.');
+
+        $this->getJson(route('tickets.estado-publico', $ticket->numero_ticket))
+            ->assertOk()
+            ->assertJson([
+                'estado' => Ticket::ESTADO_PENDIENTE,
+                'estado_publico' => 'Recibido',
+                'paso' => 1,
+                'tecnico' => 'Pendiente de asignación',
+                'fecha_cierre' => 'Pendiente',
+                'cerrado' => false,
+            ])
+            ->assertJsonMissing(['cedula' => $ci]);
+
+        // 2. Técnico asigna -> Asignado
+        $ticket->update([
+            'estado' => Ticket::ESTADO_ASIGNADO,
+            'asignado_a' => $tecnico->id,
+        ]);
+
+        $this->getJson(route('tickets.estado-publico', $ticket->numero_ticket))
+            ->assertOk()
+            ->assertJson([
+                'estado' => Ticket::ESTADO_ASIGNADO,
+                'estado_publico' => 'Asignado',
+                'paso' => 2,
+                'tecnico' => 'Juan Pérez',
+                'fecha_cierre' => 'Pendiente',
+                'cerrado' => false,
+            ]);
+
+        // 3. Técnico cierra -> Resuelto (con fecha de cierre y cerrado=true para detener polling)
+        $ticket->update([
+            'estado' => Ticket::ESTADO_CERRADO,
+            'fecha_cierre' => '2026-12-18',
+        ]);
+
+        $this->getJson(route('tickets.estado-publico', $ticket->numero_ticket))
+            ->assertOk()
+            ->assertJson([
+                'estado' => Ticket::ESTADO_CERRADO,
+                'estado_publico' => 'Resuelto',
+                'paso' => 3,
+                'tecnico' => 'Juan Pérez',
+                'cerrado' => true,
+            ]);
+
+        $this->get(route('tickets.seguimiento', $ticket->numero_ticket))
+            ->assertOk()
+            ->assertSee('Resuelto')
+            ->assertSee('Juan Pérez')
+            ->assertSee('18/12/2026')
+            ->assertSee('data-cerrado="1"', false);
+    }
+
+    public function test_historial_funcionario_oculta_datos_sin_ci_lista_varios_activos_pagina_10_y_filtra_por_mes(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+
+        $dependencia = dependencias::withoutEvents(
+            fn (): dependencias => dependencias::create(['nombre' => 'Dep Historial '.uniqid()])
+        );
+        $ci = (string) random_int(30000000, 39999999);
+        $ciOtro = (string) ((int) $ci + 1);
+
+        $funcionario = funcionarios::withoutEvents(fn (): funcionarios => funcionarios::create([
+            'nombre' => 'Carlos Funcionario '.uniqid(),
+            'cedula' => $ci,
+            'dependencia_id' => $dependencia->id,
+            'estado_funcionario' => 1,
+        ]));
+        $otroFuncionario = funcionarios::withoutEvents(fn (): funcionarios => funcionarios::create([
+            'nombre' => 'Ajeno Funcionario '.uniqid(),
+            'cedula' => $ciOtro,
+            'dependencia_id' => $dependencia->id,
+            'estado_funcionario' => 1,
+        ]));
+        $tecnico = User::withoutEvents(fn (): User => User::factory()->create([
+            'name' => 'Ana Técnica',
+            'rol_id' => rol::TECNICO_TERCERIZADO,
+            'estado_user' => 1,
+        ]));
+
+        // Dos tickets activos (Pendiente + Asignado)
+        $activoPendiente = Ticket::create([
+            'funcionario_id' => $funcionario->id,
+            'tipo_problema' => 'Internet',
+            'descripcion_problema' => 'Sin internet',
+            'estado' => Ticket::ESTADO_PENDIENTE,
+            'fecha_creacion' => '2026-12-18',
+        ]);
+        $activoAsignado = Ticket::create([
+            'funcionario_id' => $funcionario->id,
+            'tipo_problema' => 'Impresora/Escáner',
+            'descripcion_problema' => 'Atasco de papel',
+            'estado' => Ticket::ESTADO_ASIGNADO,
+            'asignado_a' => $tecnico->id,
+            'fecha_creacion' => '2026-12-17',
+        ]);
+
+        // Ticket de otro funcionario (nunca debe aparecer)
+        $ticketAjeno = Ticket::create([
+            'funcionario_id' => $otroFuncionario->id,
+            'tipo_problema' => 'Consulta',
+            'descripcion_problema' => 'Ajeno',
+            'estado' => Ticket::ESTADO_PENDIENTE,
+            'fecha_creacion' => '2026-12-18',
+        ]);
+
+        // 11 tickets cerrados: 10 en diciembre y 1 en noviembre (para probar paginación de 10 y filtro de mes)
+        $cerradoNoviembre = Ticket::create([
+            'funcionario_id' => $funcionario->id,
+            'tipo_problema' => 'Insumos',
+            'descripcion_problema' => 'Tóner noviembre',
+            'estado' => Ticket::ESTADO_CERRADO,
+            'asignado_a' => $tecnico->id,
+            'fecha_creacion' => '2026-11-15',
+            'fecha_cierre' => '2026-11-16',
+        ]);
+
+        $cerradosDiciembre = [];
+        for ($i = 1; $i <= 10; $i++) {
+            $cerradosDiciembre[] = Ticket::create([
+                'funcionario_id' => $funcionario->id,
+                'tipo_problema' => 'Programa/Sistema',
+                'descripcion_problema' => 'Cerrado diciembre '.$i,
+                'estado' => Ticket::ESTADO_CERRADO,
+                'asignado_a' => $tecnico->id,
+                'fecha_creacion' => sprintf('2026-12-%02d', $i),
+                'fecha_cierre' => sprintf('2026-12-%02d', $i),
+            ]);
+        }
+
+        // Botón "Ver mis tickets" existe en create.blade.php
+        $this->get(route('tickets.create'))
+            ->assertOk()
+            ->assertSee('Ver mis tickets')
+            ->assertSee(route('tickets.mis-tickets'), false);
+
+        // Sin CI: NO muestra datos de tickets ni del funcionario
+        $this->get(route('tickets.mis-tickets'))
+            ->assertOk()
+            ->assertSee('Mis Tickets')
+            ->assertSee('Consultar por Cédula (CI)')
+            ->assertDontSee($funcionario->nombre)
+            ->assertDontSee('#'.$activoPendiente->numero_ticket)
+            ->assertDontSee('#'.$activoAsignado->numero_ticket)
+            ->assertDontSee('#'.$cerradoNoviembre->numero_ticket)
+            ->assertDontSee('Historial de Tickets');
+
+        // Con CI inválida: muestra error y NO muestra datos
+        $this->get(route('tickets.mis-tickets', ['cedula' => 'abc']))
+            ->assertOk()
+            ->assertSee('La cédula debe contener solo números')
+            ->assertDontSee('Historial de Tickets');
+
+        // Con CI válida: muestra ambos activos, oculta ajenos, y pagina historial de a 10 (página 1 = 10 de diciembre)
+        $respuesta = $this->get(route('tickets.mis-tickets', ['cedula' => $ci]));
+        $respuesta->assertOk()
+            ->assertSee($funcionario->nombre)
+            ->assertSee('Tickets Activos')
+            ->assertSee('#'.$activoPendiente->numero_ticket)
+            ->assertSee('#'.$activoAsignado->numero_ticket)
+            ->assertSee('Ana Técnica')
+            ->assertSee(route('tickets.seguimiento', $activoPendiente->numero_ticket), false)
+            ->assertSee(route('tickets.seguimiento', $activoAsignado->numero_ticket), false)
+            ->assertDontSee('#'.$ticketAjeno->numero_ticket)
+            ->assertSee('Historial de Tickets')
+            ->assertSee('Ver por mes')
+            ->assertSee('Resuelto')
+            ->assertSee('#'.$cerradosDiciembre[9]->numero_ticket)
+            ->assertDontSee('#'.$cerradoNoviembre->numero_ticket);
+
+        // Página 2 del historial contiene el 11° ticket (noviembre)
+        $this->get(route('tickets.mis-tickets', ['cedula' => $ci, 'page' => 2]))
+            ->assertOk()
+            ->assertSee('#'.$cerradoNoviembre->numero_ticket)
+            ->assertSee(route('tickets.seguimiento', $cerradoNoviembre->numero_ticket), false);
+
+        // Filtro por mes noviembre muestra solo el de noviembre y habilita "Ver todos"
+        $this->get(route('tickets.mis-tickets', ['cedula' => $ci, 'mes' => '2026-11']))
+            ->assertOk()
+            ->assertSee('Mes de Noviembre')
+            ->assertSee('2026')
+            ->assertSee('Ver todos')
+            ->assertSee('#'.$cerradoNoviembre->numero_ticket)
+            ->assertDontSee('#'.$cerradosDiciembre[9]->numero_ticket);
     }
 }

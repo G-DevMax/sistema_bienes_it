@@ -69,6 +69,18 @@ class Ticket extends Model
         self::ESTADO_CERRADO => 'bg-green-500/20 text-green-300 border-green-500/30',
     ];
 
+    private const ESTADOS_PUBLICOS = [
+        self::ESTADO_PENDIENTE => 'Recibido',
+        self::ESTADO_ASIGNADO => 'Asignado',
+        self::ESTADO_CERRADO => 'Resuelto',
+    ];
+
+    private const BADGES_ESTADO_PUBLICO = [
+        self::ESTADO_PENDIENTE => 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+        self::ESTADO_ASIGNADO => 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30',
+        self::ESTADO_CERRADO => 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+    ];
+
     protected $table = 'tickets';
 
     protected array $buscador = [
@@ -199,6 +211,56 @@ class Ticket extends Model
     public static function badgeEstado(string $estado): string
     {
         return self::BADGES_ESTADO[$estado] ?? 'bg-white/10 text-white border-white/20';
+    }
+
+    public function estadoPublico(): string
+    {
+        return self::ESTADOS_PUBLICOS[$this->estado] ?? 'Recibido';
+    }
+
+    public function pasoEstadoPublico(): int
+    {
+        return match ($this->estado) {
+            self::ESTADO_ASIGNADO => 2,
+            self::ESTADO_CERRADO => 3,
+            default => 1,
+        };
+    }
+
+    public function badgeEstadoPublico(): string
+    {
+        return self::BADGES_ESTADO_PUBLICO[$this->estado] ?? 'bg-zinc-800 text-zinc-200 border-zinc-700';
+    }
+
+    public function fechaCierreFormateada(): ?string
+    {
+        if (! $this->estaCerrado() || $this->fecha_cierre === null) {
+            return null;
+        }
+
+        if ($this->updated_at !== null && $this->updated_at->toDateString() === $this->fecha_cierre->toDateString()) {
+            return $this->updated_at->format('d/m/Y - H:i');
+        }
+
+        return $this->fecha_cierre->format('d/m/Y');
+    }
+
+    /**
+     * Resumen liviano del estado del ticket para la vista del funcionario y su polling.
+     *
+     * @return array{estado: string, estado_publico: string, paso: int, badge_clase: string, tecnico: string, fecha_cierre: string, cerrado: bool}
+     */
+    public function datosEstadoPublico(): array
+    {
+        return [
+            'estado' => (string) $this->estado,
+            'estado_publico' => $this->estadoPublico(),
+            'paso' => $this->pasoEstadoPublico(),
+            'badge_clase' => $this->badgeEstadoPublico(),
+            'tecnico' => $this->tecnicoAsignado?->name ?? 'Pendiente de asignación',
+            'fecha_cierre' => $this->fechaCierreFormateada() ?? 'Pendiente',
+            'cerrado' => $this->estaCerrado(),
+        ];
     }
 
     /**

@@ -247,7 +247,127 @@ class TicketController extends Controller
             return redirect()->route('tickets.create');
         }
 
-        return view('Tickets.visual_ticket', ['numeroTicket' => $numeroTicket]);
+        $ticket = Ticket::with(['funcionario:id,nombre', 'tecnicoAsignado:id,name'])
+            ->where('numero_ticket', $numeroTicket)
+            ->first();
+
+        if ($ticket === null) {
+            return redirect()->route('tickets.create');
+        }
+
+        return view('Tickets.visual_ticket', [
+            'ticket' => $ticket,
+            'mostrarBannerExito' => true,
+        ]);
+    }
+
+    public function verEstadoPublico(string $numeroTicket): View
+    {
+        $ticket = Ticket::with(['funcionario:id,nombre', 'tecnicoAsignado:id,name'])
+            ->where('numero_ticket', strtoupper($numeroTicket))
+            ->firstOrFail();
+
+        return view('Tickets.visual_ticket', [
+            'ticket' => $ticket,
+            'mostrarBannerExito' => false,
+        ]);
+    }
+
+    public function estadoPublicoJson(string $numeroTicket): JsonResponse
+    {
+        $ticket = Ticket::query()
+            ->select(['id', 'numero_ticket', 'estado', 'asignado_a', 'fecha_cierre', 'updated_at'])
+            ->with('tecnicoAsignado:id,name')
+            ->where('numero_ticket', strtoupper($numeroTicket))
+            ->firstOrFail();
+
+        return response()->json($ticket->datosEstadoPublico());
+    }
+
+    public function historialFuncionario(Request $request): View
+    {
+        $cedula = trim((string) $request->query('cedula', ''));
+        $busquedaRealizada = $request->has('cedula') && $cedula !== '';
+
+        $funcionario = null;
+        $errorCedula = null;
+        $ticketsActivos = collect();
+        $historialTickets = null;
+        $mesSeleccionado = null;
+        $nombreMesSimple = null;
+        $anio = null;
+        $anioMinimo = Ticket::ANIO_MINIMO;
+        $anioMaximo = max(now()->year, Ticket::ANIO_MINIMO);
+
+        if ($busquedaRealizada) {
+            if (preg_match('/^\d{5,15}$/', $cedula) !== 1) {
+                $errorCedula = 'La cédula debe contener solo números (entre 5 y 15 dígitos).';
+            } else {
+                $funcionario = funcionarios::query()
+                    ->where('cedula', $cedula)
+                    ->where('estado_funcionario', 1)
+                    ->first(['id', 'nombre', 'cedula']);
+
+                if ($funcionario === null) {
+                    $errorCedula = 'No se encontró un funcionario activo con esa cédula.';
+                } else {
+                    $ticketsActivos = Ticket::query()
+                        ->select(['id', 'numero_ticket', 'tipo_problema', 'estado', 'asignado_a', 'fecha_creacion', 'created_at'])
+                        ->with('tecnicoAsignado:id,name')
+                        ->where('funcionario_id', $funcionario->id)
+                        ->whereIn('estado', [Ticket::ESTADO_PENDIENTE, Ticket::ESTADO_ASIGNADO])
+                        ->orderByDesc('created_at')
+                        ->orderByDesc('id')
+                        ->get();
+
+                    $rango = Ticket::rangoAniosDashboard();
+                    $anioMinimo = $rango['min'];
+                    $anioMaximo = max($rango['max'], now()->year);
+
+                    $mesSeleccionado = Ticket::mesValidoEnRango(
+                        $request->query('mes'),
+                        $anioMinimo,
+                        max($anioMaximo, now()->addDay()->year)
+                    );
+
+                    $historialQuery = Ticket::query()
+                        ->select(['id', 'numero_ticket', 'tipo_problema', 'estado', 'fecha_creacion', 'fecha_cierre', 'created_at'])
+                        ->where('funcionario_id', $funcionario->id)
+                        ->where('estado', Ticket::ESTADO_CERRADO)
+                        ->orderByDesc('fecha_creacion')
+                        ->orderByDesc('id');
+
+                    if ($mesSeleccionado !== null) {
+                        [$year, $month] = explode('-', $mesSeleccionado);
+                        $anioMaximo = max($anioMaximo, (int) $year);
+                        $inicio = Carbon::createFromDate((int) $year, (int) $month, 1)->startOfMonth();
+                        $nombreMesSimple = ucfirst($inicio->locale('es')->monthName);
+                        $anio = $year;
+
+                        $historialQuery->whereBetween('fecha_creacion', [
+                            $inicio->toDateString(),
+                            $inicio->copy()->endOfMonth()->toDateString(),
+                        ]);
+                    }
+
+                    $historialTickets = $historialQuery->paginate(10)->withQueryString();
+                }
+            }
+        }
+
+        return view('Tickets.historial_ticket_funcionario', [
+            'cedulaBuscada' => $cedula,
+            'busquedaRealizada' => $busquedaRealizada,
+            'funcionario' => $funcionario,
+            'errorCedula' => $errorCedula,
+            'ticketsActivos' => $ticketsActivos,
+            'historialTickets' => $historialTickets,
+            'mesSeleccionado' => $mesSeleccionado,
+            'nombreMesSimple' => $nombreMesSimple,
+            'anio' => $anio,
+            'anioMinimo' => $anioMinimo,
+            'anioMaximo' => $anioMaximo,
+        ]);
     }
 
     public function storeManual(Request $request): RedirectResponse

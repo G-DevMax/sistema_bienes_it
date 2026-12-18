@@ -26,6 +26,17 @@ Route::get('tickets/buscar-funcionario', [TicketController::class, 'buscarFuncio
     ->name('tickets.buscar-funcionario')
     ->middleware('throttle:30,1');
 Route::get('tickets/creado', [TicketController::class, 'visual'])->name('tickets.visual');
+Route::get('tickets/mis-tickets', [TicketController::class, 'historialFuncionario'])
+    ->name('tickets.mis-tickets')
+    ->middleware('throttle:60,1');
+Route::get('tickets/estado/{numeroTicket}', [TicketController::class, 'verEstadoPublico'])
+    ->where('numeroTicket', '[A-Za-z0-9-]+')
+    ->name('tickets.seguimiento')
+    ->middleware('throttle:60,1');
+Route::get('tickets/estado/{numeroTicket}/json', [TicketController::class, 'estadoPublicoJson'])
+    ->where('numeroTicket', '[A-Za-z0-9-]+')
+    ->name('tickets.estado-publico')
+    ->middleware('throttle:30,1');
 Route::post('tickets', [TicketController::class, 'store'])->name('tickets.store')->middleware('throttle:5,1');
 
 // Rutas accesibles solo cuando NO se ha iniciado sesión

@@ -58,12 +58,22 @@
 
 <body
     class="bg-neutral-950 text-zinc-100 min-h-screen flex flex-col justify-center px-4 py-6 sm:py-10 font-sans antialiased">
-    <main class="w-full max-w-lg mx-auto ticket-user-form">
+    <main class="w-full max-w-xl mx-auto ticket-user-form">
         <!-- Cabecera simple -->
-        <header class="mb-6 text-center sm:text-left">
+        <header class="mb-6 flex flex-wrap items-center justify-between gap-3">
             <h1 class="text-2xl sm:text-3xl font-bold text-white tracking-tight">
                 Crear Ticket de Soporte
             </h1>
+            <a href="{{ route('tickets.mis-tickets') }}"
+                class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 hover:border-zinc-700 text-zinc-200 hover:text-white text-xs sm:text-sm font-semibold transition-colors shrink-0">
+                <svg class="w-4 h-4 text-zinc-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                    aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z">
+                    </path>
+                </svg>
+                <span>Ver mis tickets</span>
+            </a>
         </header>
 
         @if (($avisosVigentes ?? collect())->isNotEmpty())
