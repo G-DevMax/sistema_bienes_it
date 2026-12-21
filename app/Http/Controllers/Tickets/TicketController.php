@@ -44,40 +44,16 @@ class TicketController extends Controller
          * - Cerrados: tickets cerrados, ya sea que se hayan cerrado en el mes o en otro mes.
          * Se unifica todo en una sola consulta para mayor eficiencia.
          */
-        $conteos = Ticket::query()
-            ->selectRaw('estado, COUNT(*) as total')
-            ->where(function ($q) use ($inicioMes, $finMes): void {
-                $q->where(function ($sub) use ($inicioMes, $finMes): void {
-                    $sub->whereIn('estado', [Ticket::ESTADO_PENDIENTE, Ticket::ESTADO_ASIGNADO])
-                        ->whereBetween('fecha_creacion', [$inicioMes, $finMes]);
-                })->orWhere(function ($sub) use ($inicioMes, $finMes): void {
-                    $sub->where('estado', Ticket::ESTADO_CERRADO)
-                        ->where(function ($fecha) use ($inicioMes, $finMes): void {
-                            $fecha->where(function ($conCierre) use ($inicioMes, $finMes): void {
-                                $conCierre->whereNotNull('fecha_cierre')
-                                    ->whereBetween('fecha_cierre', [$inicioMes, $finMes]);
-                            })->orWhere(function ($sinCierre) use ($inicioMes, $finMes): void {
-                                $sinCierre->whereNull('fecha_cierre')
-                                    ->whereBetween('fecha_creacion', [$inicioMes, $finMes]);
-                            });
-                        });
-                });
-            })
-            ->groupBy('estado')
-            ->pluck('total', 'estado');
-
-        $pendientes = (int) ($conteos[Ticket::ESTADO_PENDIENTE] ?? 0);
-        $asignados = (int) ($conteos[Ticket::ESTADO_ASIGNADO] ?? 0);
-        $cerrados = (int) ($conteos[Ticket::ESTADO_CERRADO] ?? 0);
+        $conteos = $this->contarTicketsPorEstado($inicioMes, $finMes);
 
         $ticketsRecientes = $this->obtenerTicketsRecientes();
 
         $ultimoPendienteId = (int) (Ticket::where('estado', Ticket::ESTADO_PENDIENTE)->max('id') ?? 0);
 
         return view('Tickets.dashboard', [
-            'pendientes' => $pendientes,
-            'asignados' => $asignados,
-            'cerrados' => $cerrados,
+            'pendientes' => $conteos['pendientes'],
+            'asignados' => $conteos['asignados'],
+            'cerrados' => $conteos['cerrados'],
             'ticketsRecientes' => $ticketsRecientes,
             'ultimoPendienteId' => $ultimoPendienteId,
             'mes' => $datosMes['mes'],
@@ -130,14 +106,16 @@ class TicketController extends Controller
     public function estadoPendientes(Request $request): JsonResponse
     {
         $mes = Ticket::mesValidoEnRango($request->query('mes'));
-        $queryPendientes = Ticket::where('estado', Ticket::ESTADO_PENDIENTE);
+        $inicioMes = null;
+        $finMes = null;
 
         if ($mes !== null) {
             $inicio = Carbon::createFromFormat('Y-m', $mes)->startOfMonth();
-            $queryPendientes->whereBetween('fecha_creacion', [$inicio->toDateString(), $inicio->copy()->endOfMonth()->toDateString()]);
+            $inicioMes = $inicio->toDateString();
+            $finMes = $inicio->copy()->endOfMonth()->toDateString();
         }
 
-        $pendientes = $queryPendientes->count();
+        $conteos = $this->contarTicketsPorEstado($inicioMes, $finMes);
         $ultimo = Ticket::with('funcionario')
             ->where('estado', Ticket::ESTADO_PENDIENTE)
             ->orderByDesc('id')
@@ -146,7 +124,9 @@ class TicketController extends Controller
         $ticketsRecientes = $this->obtenerTicketsRecientes();
 
         return response()->json([
-            'pendientes' => $pendientes,
+            'pendientes' => $conteos['pendientes'],
+            'asignados' => $conteos['asignados'],
+            'cerrados' => $conteos['cerrados'],
             'ultimo_id' => (int) ($ultimo?->id ?? 0),
             'ultimo_ticket' => $ultimo ? [
                 'id' => $ultimo->id,
@@ -157,6 +137,42 @@ class TicketController extends Controller
             ] : null,
             'recientes_html' => view('Tickets._recientes_rows', ['ticketsRecientes' => $ticketsRecientes])->render(),
         ]);
+    }
+
+    /**
+     * @return array{pendientes: int, asignados: int, cerrados: int}
+     */
+    private function contarTicketsPorEstado(?string $inicioMes = null, ?string $finMes = null): array
+    {
+        $query = Ticket::query()->selectRaw('estado, COUNT(*) as total');
+
+        if ($inicioMes !== null && $finMes !== null) {
+            $query->where(function ($q) use ($inicioMes, $finMes): void {
+                $q->where(function ($sub) use ($inicioMes, $finMes): void {
+                    $sub->whereIn('estado', [Ticket::ESTADO_PENDIENTE, Ticket::ESTADO_ASIGNADO])
+                        ->whereBetween('fecha_creacion', [$inicioMes, $finMes]);
+                })->orWhere(function ($sub) use ($inicioMes, $finMes): void {
+                    $sub->where('estado', Ticket::ESTADO_CERRADO)
+                        ->where(function ($fecha) use ($inicioMes, $finMes): void {
+                            $fecha->where(function ($conCierre) use ($inicioMes, $finMes): void {
+                                $conCierre->whereNotNull('fecha_cierre')
+                                    ->whereBetween('fecha_cierre', [$inicioMes, $finMes]);
+                            })->orWhere(function ($sinCierre) use ($inicioMes, $finMes): void {
+                                $sinCierre->whereNull('fecha_cierre')
+                                    ->whereBetween('fecha_creacion', [$inicioMes, $finMes]);
+                            });
+                        });
+                });
+            });
+        }
+
+        $conteos = $query->groupBy('estado')->pluck('total', 'estado');
+
+        return [
+            'pendientes' => (int) ($conteos[Ticket::ESTADO_PENDIENTE] ?? 0),
+            'asignados' => (int) ($conteos[Ticket::ESTADO_ASIGNADO] ?? 0),
+            'cerrados' => (int) ($conteos[Ticket::ESTADO_CERRADO] ?? 0),
+        ];
     }
 
     /**
@@ -738,6 +754,10 @@ class TicketController extends Controller
 
                 if ($ticketBloqueado->estado === Ticket::ESTADO_PENDIENTE) {
                     return 'Debe asignar un técnico antes de cerrar el ticket.';
+                }
+
+                if ((int) $ticketBloqueado->asignado_a !== (int) Auth::id()) {
+                    return 'Solo el técnico asignado puede cerrar este ticket.';
                 }
 
                 $solucion = $solucionSeleccionadaId !== null

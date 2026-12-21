@@ -168,8 +168,8 @@
                             </div>
                         @endcan
                     @else
-                        @can('tickets.operar', $ticket)
-                            <!-- Ticket Asignado: permite cerrar con una solución común y opcionalmente reasignar -->
+                        @can('tickets.cerrar', $ticket)
+                            <!-- Ticket Asignado: permite cerrar con una solución común -->
                             @php
                                 $solucionesDisponibles = $solucionesComunes ?? collect();
                                 $solucionInicial = old('solucion_id', $solucionesDisponibles->isEmpty() ? 'otro' : '');
@@ -213,8 +213,18 @@
                                     Cerrar Ticket
                                 </button>
                             </form>
+                        @else
+                            <div class="p-4 rounded-xl bg-white/5 border border-white/10 text-white/70 text-xs">
+                                @can('tickets.operar', $ticket)
+                                    Solo {{ $ticket->tecnicoAsignado->name ?? 'el técnico asignado' }} puede cerrar este ticket. Puedes reasignarlo a otro técnico si es necesario.
+                                @else
+                                    Solo lectura: ticket asignado a {{ $ticket->tecnicoAsignado->name ?? 'otro técnico' }}.
+                                @endcan
+                            </div>
+                        @endcan
 
-                            <details class="pt-4 border-t border-white/10 group">
+                        @can('tickets.operar', $ticket)
+                            <details class="pt-4 border-t border-white/10 group" @cannot('tickets.cerrar', $ticket) open @endcannot>
                                 <summary
                                     class="text-xs font-medium text-white/60 hover:text-white cursor-pointer list-none flex items-center justify-between">
                                     <span>Reasignar técnico</span>
@@ -241,10 +251,6 @@
                                     </button>
                                 </form>
                             </details>
-                        @else
-                            <div class="p-4 rounded-xl bg-white/5 border border-white/10 text-white/70 text-xs">
-                                Solo lectura: ticket asignado a {{ $ticket->tecnicoAsignado->name ?? 'otro técnico' }}.
-                            </div>
                         @endcan
                     @endif
                     @can('bienes.crear')

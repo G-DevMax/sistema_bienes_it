@@ -140,14 +140,14 @@
                             <label for="descripcion_problema" class="text-sm font-medium text-white/90">
                                 Título del problema
                             </label>
-                            <span id="contador-palabras" class="text-xs text-white/50">0 / 35 palabras</span>
+                            <span id="contador-palabras" class="text-xs text-white/50">0 / 100 palabras</span>
                         </div>
-                        <input type="text" id="descripcion_problema" name="descripcion_problema" maxlength="255"
+                        <input type="text" id="descripcion_problema" name="descripcion_problema" maxlength="700"
                             value="{{ old('descripcion_problema') }}"
                             placeholder="Ej. PC no enciende en Dirección Administrativa" class="{{ $input }}"
                             @disabled($detalleOld !== 'otro')>
                         <p class="mt-1 text-xs text-white/50">
-                            Describe brevemente lo que ocurre (máximo 35 palabras).
+                            Describe brevemente lo que ocurre (máximo 100 palabras).
                         </p>
                     </div>
 

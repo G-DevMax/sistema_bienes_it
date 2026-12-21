@@ -145,6 +145,6 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
             ->middleware('can:tickets.operar,ticket');
         Route::post('tickets/{ticket}/cerrar', [TicketController::class, 'cerrar'])
             ->name('tickets.cerrar')
-            ->middleware('can:tickets.operar,ticket');
+            ->middleware('can:tickets.cerrar,ticket');
     });
 });

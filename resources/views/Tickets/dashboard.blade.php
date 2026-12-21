@@ -43,7 +43,7 @@
                 class="bg-slate-900/60 border border-blue-400/30 rounded-2xl p-3 md:p-6 shadow-xl flex items-center justify-between">
                 <div>
                     <p class="text-xs md:text-sm font-medium text-white/60">Tickets Asignados</p>
-                    <p class="text-2xl md:text-4xl font-bold text-blue-300 mt-1 md:mt-2">{{ $asignados }}</p>
+                    <p id="contador-asignados" class="text-2xl md:text-4xl font-bold text-blue-300 mt-1 md:mt-2">{{ $asignados }}</p>
                 </div>
                 <div class="hidden md:block p-3.5 rounded-xl bg-blue-500/15 text-blue-300">
                     <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -57,7 +57,7 @@
                 class="bg-slate-900/60 border border-green-400/30 rounded-2xl p-3 md:p-6 shadow-xl flex items-center justify-between">
                 <div>
                     <p class="text-xs md:text-sm font-medium text-white/60">Tickets Cerrados</p>
-                    <p class="text-2xl md:text-4xl font-bold text-green-300 mt-1 md:mt-2">{{ $cerrados }}</p>
+                    <p id="contador-cerrados" class="text-2xl md:text-4xl font-bold text-green-300 mt-1 md:mt-2">{{ $cerrados }}</p>
                 </div>
                 <div class="hidden md:block p-3.5 rounded-xl bg-green-500/15 text-green-300">
                     <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -179,6 +179,8 @@
 
             const urlEstado = @json(route('tickets.pendientes-status', ['mes' => $mesSeleccionado]));
             const contadorEl = document.getElementById('contador-pendientes');
+            const contadorAsignadosEl = document.getElementById('contador-asignados');
+            const contadorCerradosEl = document.getElementById('contador-cerrados');
             const tbodyRecientes = document.getElementById('tbody-tickets-recientes');
             const btnAlertas = document.getElementById('btn-alertas-tickets');
             const textoAlertas = document.getElementById('texto-alertas');
@@ -292,6 +294,12 @@
                     document.title = `(${nuevosPendientes}) Panel de Tickets`;
                     if (contadorEl) {
                         contadorEl.textContent = String(nuevosPendientes);
+                    }
+                    if (contadorAsignadosEl && data.asignados !== undefined) {
+                        contadorAsignadosEl.textContent = String(Number(data.asignados));
+                    }
+                    if (contadorCerradosEl && data.cerrados !== undefined) {
+                        contadorCerradosEl.textContent = String(Number(data.cerrados));
                     }
 
                     if (tbodyRecientes && typeof data.recientes_html === 'string' && data.recientes_html !== ultimoHtmlRecientes) {

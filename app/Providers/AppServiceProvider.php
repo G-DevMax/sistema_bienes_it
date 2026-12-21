@@ -57,7 +57,11 @@ class AppServiceProvider extends ServiceProvider
 
     private function registrarPermisos(): void
     {
-        Gate::before(static function (User $user): ?bool {
+        Gate::before(static function (User $user, string $ability): ?bool {
+            if ($ability === 'tickets.cerrar') {
+                return null;
+            }
+
             if ($user->esAdmin()) {
                 return true;
             }
@@ -109,6 +113,14 @@ class AppServiceProvider extends ServiceProvider
             }
 
             return $ticket->asignado_a === null || (int) $ticket->asignado_a === (int) $user->id;
+        });
+
+        Gate::define('tickets.cerrar', static function (User $user, Ticket $ticket): bool {
+            if (! $user->tieneRol(rol::ADMIN, rol::TECNICO_TERCERIZADO)) {
+                return false;
+            }
+
+            return $ticket->asignado_a !== null && (int) $ticket->asignado_a === (int) $user->id;
         });
     }
 }

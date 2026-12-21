@@ -56,7 +56,7 @@ class InformeWorkflowTest extends TestCase
             'fecha_creacion' => now()->toDateString(),
         ]);
 
-        $this->actingAs($admin)
+        $this->actingAs($tecnico)
             ->post(route('tickets.cerrar', $ticket), [
                 'solucion_id' => 'otro',
                 'observacion' => 'Se reconectó el cable de red.',

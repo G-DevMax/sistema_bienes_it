@@ -236,6 +236,35 @@ class AuthorizationTest extends TestCase
         $this->assertFalse(Gate::forUser($funcionario)->allows('tickets.operar', $ticketPendiente));
     }
 
+    public function test_gate_tickets_cerrar_solo_permite_al_tecnico_asignado(): void
+    {
+        $admin = $this->crearUsuarioConRol(rol::ADMIN);
+        $admin2 = $this->crearUsuarioConRol(rol::ADMIN);
+        $tecnico1 = $this->crearUsuarioConRol(rol::TECNICO_TERCERIZADO);
+        $tecnico2 = $this->crearUsuarioConRol(rol::TECNICO_TERCERIZADO);
+        $supervisor = $this->crearUsuarioConRol(rol::SUPERVISOR);
+        $director = $this->crearUsuarioConRol(rol::DIRECTOR);
+        $funcionario = $this->crearUsuarioConRol(rol::FUNCIONARIO);
+
+        $ticketPendiente = $this->crearTicket(null, Ticket::ESTADO_PENDIENTE);
+        $ticketDeTecnico1 = $this->crearTicket($tecnico1->id, Ticket::ESTADO_ASIGNADO);
+        $ticketDeAdmin = $this->crearTicket($admin->id, Ticket::ESTADO_ASIGNADO);
+        $ticketDeAdmin2 = $this->crearTicket($admin2->id, Ticket::ESTADO_ASIGNADO);
+
+        $this->assertTrue(Gate::forUser($admin)->allows('tickets.cerrar', $ticketDeAdmin));
+        $this->assertFalse(Gate::forUser($admin)->allows('tickets.cerrar', $ticketDeTecnico1));
+        $this->assertFalse(Gate::forUser($admin)->allows('tickets.cerrar', $ticketDeAdmin2));
+        $this->assertFalse(Gate::forUser($admin)->allows('tickets.cerrar', $ticketPendiente));
+
+        $this->assertTrue(Gate::forUser($tecnico1)->allows('tickets.cerrar', $ticketDeTecnico1));
+        $this->assertFalse(Gate::forUser($tecnico2)->allows('tickets.cerrar', $ticketDeTecnico1));
+        $this->assertFalse(Gate::forUser($tecnico1)->allows('tickets.cerrar', $ticketPendiente));
+
+        $this->assertFalse(Gate::forUser($supervisor)->allows('tickets.cerrar', $ticketDeTecnico1));
+        $this->assertFalse(Gate::forUser($director)->allows('tickets.cerrar', $ticketDeTecnico1));
+        $this->assertFalse(Gate::forUser($funcionario)->allows('tickets.cerrar', $ticketDeTecnico1));
+    }
+
     public function test_solo_admin_accede_a_usuarios_y_descarga_historial(): void
     {
         $admin = $this->crearUsuarioConRol(rol::ADMIN);
@@ -445,11 +474,28 @@ class AuthorizationTest extends TestCase
             ->assertRedirect(route('tickets.show', $ticketPendiente));
         $this->assertSame($tecnico2->id, $ticketPendiente->fresh()->asignado_a);
 
-        // Admin sí puede reasignar un ticket ajeno
+        // Admin NO puede cerrar un ticket asignado a otro técnico, pero sí puede reasignarlo
+        $this->como($admin)
+            ->post(route('tickets.cerrar', $ticketAjeno), [
+                'solucion_id' => 'otro',
+                'observacion' => 'Intento ajeno',
+            ])
+            ->assertForbidden();
+        $this->assertSame(Ticket::ESTADO_ASIGNADO, $ticketAjeno->fresh()->estado);
+
         $this->como($admin)
             ->post(route('tickets.asignar', $ticketAjeno), ['asignado_a' => $tecnico2->id])
             ->assertRedirect(route('tickets.show', $ticketAjeno));
         $this->assertSame($tecnico2->id, $ticketAjeno->fresh()->asignado_a);
+
+        // Una vez reasignado, el nuevo técnico asignado sí puede cerrarlo
+        $this->como($tecnico2)
+            ->post(route('tickets.cerrar', $ticketAjeno), [
+                'solucion_id' => 'otro',
+                'observacion' => 'Resuelto por el técnico reasignado.',
+            ])
+            ->assertRedirect(route('tickets.show', $ticketAjeno));
+        $this->assertSame(Ticket::ESTADO_CERRADO, $ticketAjeno->fresh()->estado);
     }
 
     public function test_login_bloquea_al_rol_funcionario_y_redirige_segun_rol(): void

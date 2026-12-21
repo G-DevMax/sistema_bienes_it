@@ -99,7 +99,8 @@ class TicketTest extends TestCase
         $vista->assertSee('0 / 100 palabras');
         $vista->assertSee('Especificar cantidad');
         $vista->assertSee('name="cantidad_insumo"', false);
-        $vista->assertSee('min="1" max="12"', false);
+        $vista->assertSee('min="1"', false);
+        $vista->assertSee('max="12"', false);
         $vista->assertSee('value="1"', false);
         $vista->assertSee('campos-reunion', false);
         $vista->assertSee('type="date"', false);
@@ -138,7 +139,8 @@ class TicketTest extends TestCase
         $vista->assertSee('0 / 100 palabras');
         $vista->assertSee('Especificar cantidad');
         $vista->assertSee('name="cantidad_insumo"', false);
-        $vista->assertSee('min="1" max="12"', false);
+        $vista->assertSee('min="1"', false);
+        $vista->assertSee('max="12"', false);
         $vista->assertSee('value="1"', false);
         $vista->assertSee('campos-reunion', false);
         $vista->assertSee('type="date"', false);
@@ -199,7 +201,7 @@ class TicketTest extends TestCase
         $funcionario->id = 4;
         $funcionario->setRelation('dependencia', $dependencia);
 
-        $tecnico = new User(['name' => 'Ana Soporte', 'email' => 'ana@example.com']);
+        $tecnico = new User(['name' => 'Ana Soporte', 'email' => 'ana@example.com', 'rol_id' => rol::TECNICO_TERCERIZADO]);
         $tecnico->id = 2;
 
         $tecnicoTi = new User(['name' => 'Gustavo Martinez (Ti)', 'email' => 'gustavo@example.com']);
@@ -243,6 +245,8 @@ class TicketTest extends TestCase
         $dashboard->assertSee('Tickets pendientes');
         $dashboard->assertSee('Tickets Asignados');
         $dashboard->assertSee('Tickets Cerrados');
+        $dashboard->assertSee('id="contador-asignados"', false);
+        $dashboard->assertSee('id="contador-cerrados"', false);
         $dashboard->assertSee('Tickets recientes');
         $dashboard->assertDontSee('N° Ticket');
         $dashboard->assertSee('#ABCD-1234');
@@ -300,6 +304,16 @@ class TicketTest extends TestCase
         $ticketAsignado->setRelation('tecnicoAsignado', $tecnico);
         $ticketAsignado->setRelation('historial', collect());
 
+        $showAsignadoAdmin = $this->view('Tickets.show', [
+            'ticket' => $ticketAsignado,
+            'tecnicos' => collect([$tecnico]),
+            'solucionesComunes' => collect([$solucionComun]),
+        ]);
+        $showAsignadoAdmin->assertDontSee(route('tickets.cerrar', 17));
+        $showAsignadoAdmin->assertSee('Solo Ana Soporte puede cerrar este ticket');
+        $showAsignadoAdmin->assertSee(route('tickets.asignar', 17));
+
+        $this->be($tecnico);
         $showAsignado = $this->view('Tickets.show', [
             'ticket' => $ticketAsignado,
             'tecnicos' => collect([$tecnico]),
@@ -309,6 +323,7 @@ class TicketTest extends TestCase
         $showAsignado->assertSee('Cambio de cable HDMI');
         $showAsignado->assertSee('Otro (especificar)');
         $showAsignado->assertSee(route('tickets.cerrar', 17));
+        $this->be($admin);
 
         $eventoCreacion = new TicketHistory([
             'accion' => 'Ticket creado',
@@ -429,7 +444,7 @@ class TicketTest extends TestCase
 
         $html = view('layouts.app', ['pendientes' => 4])->render();
 
-        $this->assertStringContainsString('<title>(4) Sistema de Bienes IT</title>', $html);
+        $this->assertMatchesRegularExpression('/<title>\s*\(4\) Sistema de Bienes IT\s*<\/title>/', $html);
         $this->assertStringContainsString('InfraDesk - Tickets IT', $html);
         $this->assertStringContainsString('Inicio', $html);
         $this->assertStringContainsString('Listado de Tickets', $html);
@@ -444,7 +459,7 @@ class TicketTest extends TestCase
         app()->instance('request', $requestIndex);
 
         $htmlIndex = view('layouts.app', ['pendientes' => 4])->render();
-        $this->assertStringContainsString('<title>Sistema de Bienes IT</title>', $htmlIndex);
+        $this->assertMatchesRegularExpression('/<title>\s*Sistema de Bienes IT\s*<\/title>/', $htmlIndex);
     }
 
     public function test_dashboard_filtro_por_mes_renderiza_boton_calendario_y_filtra_estadisticas(): void
@@ -668,6 +683,9 @@ class TicketTest extends TestCase
 
     public function test_post_tickets_acepta_cada_valor_de_tipos_problema(): void
     {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        config(['app.tickets_usar_cedula' => false]);
+
         $funcionario = funcionarios::where('estado_funcionario', 1)->first();
 
         if ($funcionario === null) {
@@ -696,6 +714,9 @@ class TicketTest extends TestCase
                 $payload['detalles_reunion'] = 'Sala de reuniones - proyector';
             } else {
                 $payload['descripcion_problema'] = 'Prueba de ticket para '.$tipo;
+                if ($tipo === Ticket::TIPO_INSUMOS) {
+                    $payload['cantidad_insumo'] = 1;
+                }
             }
 
             $response = $this->post(route('tickets.store'), $payload);
@@ -764,6 +785,55 @@ class TicketTest extends TestCase
         $this->assertSame(route('tickets.show', $ticketEnMemoria), $respAsignar->getTargetUrl());
         $this->assertSame('No se puede asignar un ticket que ya se encuentra cerrado.', session('error'));
         $this->assertSame(Ticket::ESTADO_CERRADO, $ticketEnMemoria->fresh()->estado);
+        $this->assertSame(0, TicketHistory::where('ticket_id', $ticketEnMemoria->id)->count());
+    }
+
+    public function test_cerrar_bloquea_si_el_ticket_fue_reasignado_concurrentemente(): void
+    {
+        $admin = User::withoutEvents(fn (): User => User::factory()->create([
+            'rol_id' => rol::ADMIN,
+            'estado_user' => 1,
+        ]));
+        $otroTecnico = User::withoutEvents(fn (): User => User::factory()->create([
+            'rol_id' => rol::TECNICO_TERCERIZADO,
+            'estado_user' => 1,
+        ]));
+        $this->be($admin);
+
+        $funcionario = funcionarios::where('estado_funcionario', 1)->first()
+            ?? funcionarios::withoutEvents(fn (): funcionarios => funcionarios::create([
+                'nombre' => 'Funcionario Reasignacion Test',
+                'dependencia_id' => (dependencias::first() ?? dependencias::withoutEvents(
+                    fn (): dependencias => dependencias::create(['nombre' => 'Dependencia Reasignacion Test'])
+                ))->id,
+                'estado_funcionario' => 1,
+            ]));
+
+        $ticketEnMemoria = Ticket::create([
+            'funcionario_id' => $funcionario->id,
+            'tipo_problema' => TipoProblema::values()[0],
+            'descripcion_problema' => 'Prueba de reasignación concurrente al cerrar',
+            'estado' => Ticket::ESTADO_ASIGNADO,
+            'asignado_a' => $admin->id,
+            'fecha_creacion' => now()->toDateString(),
+        ]);
+
+        // Simula una reasignación concurrente en BD mientras el modelo en memoria seguía asignado a $admin
+        Ticket::where('id', $ticketEnMemoria->id)->update([
+            'asignado_a' => $otroTecnico->id,
+        ]);
+
+        $controller = new TicketController;
+
+        $respCerrar = $controller->cerrar(
+            Request::create('/', 'POST', ['observacion' => 'Cierre tras reasignación']),
+            $ticketEnMemoria
+        );
+
+        $this->assertSame(route('tickets.show', $ticketEnMemoria), $respCerrar->getTargetUrl());
+        $this->assertSame('Solo el técnico asignado puede cerrar este ticket.', session('error'));
+        $this->assertSame(Ticket::ESTADO_ASIGNADO, $ticketEnMemoria->fresh()->estado);
+        $this->assertSame(0, informes::where('ticket_id', $ticketEnMemoria->id)->count());
         $this->assertSame(0, TicketHistory::where('ticket_id', $ticketEnMemoria->id)->count());
     }
 
@@ -900,7 +970,9 @@ class TicketTest extends TestCase
 
         $this->getJson(route('tickets.pendientes-status', ['mes' => '2026-02']))
             ->assertOk()
-            ->assertJsonPath('pendientes', 1);
+            ->assertJsonPath('pendientes', 1)
+            ->assertJsonPath('asignados', 1)
+            ->assertJsonPath('cerrados', 1);
     }
 
     public function test_ticket_guarda_imagen_webp_valida_mime_y_muestra_miniatura_sin_imprimir_en_pdf(): void
