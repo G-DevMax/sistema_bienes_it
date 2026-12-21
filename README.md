@@ -1,59 +1,104 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
-
 <p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
+  <img src="public/img/logo_snd_readme.png" alt="Secretaría Nacional de Deportes - Paraguay" width="380">
 </p>
 
-## About Laravel
+# InfraDesk v2.2 — Sistema de Gestión IT (SGDI)
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+Plataforma web para la gestión interna del Departamento de Informática: mesa de ayuda por tickets, control de bienes y movimientos (planilla FC 11), informes de servicio técnico y auditoría de cambios.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Módulos principales
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+- **Tickets de soporte**
+  - Portal público para funcionarios (sin inicio de sesión): creación de solicitudes, búsqueda opcional por cédula, consulta de historial y seguimiento por número de ticket.
+  - Panel técnico con estados (*Pendiente*, *Asignado*, *Cerrado*), creación manual, asignación y cierre de tickets, estadísticas mensuales, avisos, recordatorios y mensajes predeterminados.
+- **Bienes IT (FC 11)**
+  - Gestión de ítems, categorías, dependencias y funcionarios, con ingreso de stock y dashboard estadístico.
+  - Registro de movimientos (*préstamo*, *transferencia*, *baja*) con soporte de devoluciones y anulaciones (sin edición ni eliminación directa).
+  - Exportación en Excel de la **Planilla FC 11** y de informes de movimientos de insumos a partir de plantillas en `resources/plantillas/`.
+- **Informes técnicos**
+  - Registro de informes de servicio técnico vinculados opcionalmente a un ticket.
+  - Catálogos de problemas y soluciones comunes agrupados por tipo de problema.
+  - Exportación de informes a **PDF** (A4).
+- **Administración y auditoría**
+  - Gestión de usuarios y roles con control de acceso por permisos (`Gate`).
+  - Descarga del historial de cambios en formato **JSON** por rango de fechas (máximo 3 meses).
 
-## Learning Laravel
+## Roles
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+| Rol | Alcance principal |
+| --- | --- |
+| **Administrador IT** | Acceso total, gestión de usuarios, catálogos, historial y bajas/anulaciones (cierra solo tickets asignados a sí mismo). |
+| **Supervisor IT** | Consulta de bienes, funcionarios, tickets e informes; creación de bienes, movimientos, tickets e informes. |
+| **Director/Jefe de Área** | Consulta de bienes, movimientos y funcionarios. |
+| **Técnico Tercerizado** | Operación y cierre de tickets propios, gestión de avisos/recordatorios/plantillas y creación/edición de informes. |
+| **Funcionario** | Sin acceso al panel interno; utiliza el portal público de tickets. |
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## Stack tecnológico
 
-## Laravel Sponsors
+- **Backend:** PHP `^8.2`, Laravel `^12.0`
+- **Frontend:** Blade, Tailwind CSS `^4.0`, Vite `^7.0`, Tom Select `^2.6`
+- **Documentos:** `barryvdh/laravel-dompdf` (PDF), `phpoffice/phpspreadsheet` (Excel `.xls`/`.xlsx`)
+- **Base de datos:** SQLite por defecto (compatible con MySQL/MariaDB)
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+## Requisitos
 
-### Premium Partners
+- PHP 8.2+ con extensiones estándar de Laravel (y `gd`/`zip`/`mbstring` para PDF y Excel)
+- Composer
+- Node.js y npm
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+## Instalación rápida
 
-## Contributing
+```bash
+git clone <url-del-repositorio>
+cd sistema_gestion_it
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+# Instala dependencias, crea .env, genera APP_KEY, migra la BD y compila assets
+composer run setup
 
-## Code of Conduct
+# Carga datos iniciales (roles, estados, dependencias, categorías, catálogos y usuario inicial)
+php artisan db:seed
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Para desarrollo (levanta servidor, cola, logs con Pail y Vite en paralelo):
 
-## Security Vulnerabilities
+```bash
+composer run dev
+```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+Si prefieres ejecutarlo paso a paso, recuerda correr `npm run build` tras cambios en frontend cuando no uses el servidor de Vite.
 
-## License
+> **Nota:** `database/seeders/UserSeeder.php` crea un usuario administrador inicial para pruebas. Cambia o elimina esas credenciales antes de desplegar en producción.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## Configuración relevante (`.env`)
+
+| Variable | Por defecto | Descripción |
+| --- | --- | --- |
+| `DB_CONNECTION` | `sqlite` | Motor de base de datos (`sqlite`, `mysql`, etc.). |
+| `TICKETS_USAR_CEDULA` | `false` | Habilita la búsqueda de funcionarios por número de cédula en el formulario público de tickets. |
+| `SUPPORT_EMAIL` | `soporte@ejemplo.com` | Correo de contacto de soporte (`config/soporte.php`). |
+
+La zona horaria del sistema está configurada en `America/Asuncion` (`config/app.php`).
+
+## Pruebas y estilo de código
+
+```bash
+# Ejecutar pruebas
+composer test
+
+# Formatear código PHP con Laravel Pint
+vendor/bin/pint
+```
+
+## Rutas principales
+
+- `/` — Página de inicio con acceso a los módulos.
+- `/tickets/crear` — Formulario público de tickets para funcionarios.
+- `/tickets/mis-tickets` — Consulta pública de tickets del funcionario.
+- `/login` — Inicio de sesión para el personal técnico y administrativo.
+- `/dashboard` — Panel de Bienes IT.
+- `/tickets` — Panel de Tickets IT.
+- `/informes` — Gestión de informes técnicos.
+
+## Licencia
+
+Distribuido bajo la licencia [MIT](https://opensource.org/licenses/MIT).
