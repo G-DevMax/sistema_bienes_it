@@ -15,18 +15,18 @@
     @endphp
     <div class="w-full max-w-4xl animate-fade-in-up">
         <!-- Encabezado -->
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
-            <div class="flex items-center gap-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 sm:mb-8">
+            <div class="flex items-start sm:items-center gap-3 sm:gap-4 min-w-0">
                 <a href="{{ route('informes.index') }}"
-                    class="p-2 text-white/50 hover:text-white hover:bg-white/10 rounded-xl transition-all">
+                    class="p-2 text-white/50 hover:text-white hover:bg-white/10 rounded-xl transition-all shrink-0">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18">
                         </path>
                     </svg>
                 </a>
-                <div>
-                    <div class="flex flex-wrap items-center gap-3">
-                        <h1 class="text-3xl font-bold text-white">Informe #{{ $informe->id }}</h1>
+                <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                        <h1 class="text-2xl sm:text-3xl font-bold text-white">Informe #{{ $informe->id }}</h1>
                         <span
                             class="px-3 py-1 rounded-full text-xs font-medium border {{ $badgesTipo[$informe->tipo_problema] ?? 'bg-white/10 text-white border-white/20' }}">
                             {{ $informe->tipo_problema }}
@@ -51,10 +51,10 @@
                 </div>
             </div>
 
-            <div class="flex flex-wrap items-center gap-3">
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full sm:w-auto shrink-0">
                 <a href="{{ route('informes.pdf', $informe->id) }}" target="_blank"
-                    class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border border-[#1CD6CE]/40 text-[#1CD6CE] hover:bg-[#1CD6CE]/10 transition-all">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border border-[#1CD6CE]/40 text-[#1CD6CE] hover:bg-[#1CD6CE]/10 transition-all">
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                             d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z">
                         </path>
@@ -63,8 +63,8 @@
                 </a>
                 @can('informes.editar')
                     <a href="{{ route('informes.edit', $informe->id) }}"
-                        class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-gradient-to-r from-blue-500 to-indigo-500 hover:opacity-90 text-white shadow-[0_0_15px_rgba(59,130,246,0.3)] transition-all">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-gradient-to-r from-blue-500 to-indigo-500 hover:opacity-90 text-white shadow-[0_0_15px_rgba(59,130,246,0.3)] transition-all">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                 d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z">
                             </path>
@@ -80,7 +80,7 @@
         </div>
 
         <!-- Información General -->
-        <div class="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl p-6 md:p-8 shadow-lg space-y-6">
+        <div class="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl p-5 sm:p-6 md:p-8 shadow-lg space-y-6">
             <h2 class="text-lg font-bold text-white border-b border-white/10 pb-3">Información General</h2>
 
             <div>
@@ -145,9 +145,9 @@
                 @php $rutaImagen = '/' . ltrim($imagenProblema, '/'); @endphp
                 <div class="pt-4 border-t border-white/10">
                     <span class="block text-xs font-medium text-white/50 mb-2">Foto del Problema</span>
-                    <a href="{{ $rutaImagen }}" target="_blank" rel="noopener noreferrer" class="inline-block">
+                    <a href="{{ $rutaImagen }}" target="_blank" rel="noopener noreferrer" class="inline-block max-w-full">
                         <img src="{{ $rutaImagen }}" alt="Foto del problema del informe #{{ $informe->id }}"
-                            loading="lazy" class="max-h-64 rounded-lg cursor-pointer">
+                            loading="lazy" class="max-w-full max-h-64 rounded-lg cursor-pointer">
                     </a>
                 </div>
             @endif

@@ -60,11 +60,11 @@
         style="animation-delay: -3s;"></div>
 
     <div
-        class="relative z-10 glass-panel rounded-3xl p-10 md:p-16 max-w-4xl w-full mx-4 my-auto shadow-2xl flex flex-col items-center text-center">
+        class="relative z-10 glass-panel rounded-3xl p-6 sm:p-10 md:p-14 max-w-4xl w-full mx-4 my-auto shadow-2xl flex flex-col items-center text-center">
 
         <div
-            class="mb-8 inline-flex items-center justify-center p-4 bg-white/5 rounded-2xl border border-white/10 shadow-inner">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 text-blue-400" fill="none" viewBox="0 0 24 24"
+            class="mb-6 md:mb-8 inline-flex items-center justify-center p-3.5 md:p-4 bg-white/5 rounded-2xl border border-white/10 shadow-inner">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 md:h-12 md:w-12 text-blue-400" fill="none" viewBox="0 0 24 24"
                 stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
                     d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01" />
@@ -72,20 +72,20 @@
         </div>
 
         <h1
-            class="text-4xl md:text-5xl font-bold mb-4 bg-gradient-to-r from-blue-400 to-indigo-300 bg-clip-text text-transparent tracking-tight">
+            class="text-3xl sm:text-4xl md:text-5xl font-bold mb-3 md:mb-4 bg-gradient-to-r from-blue-400 to-indigo-300 bg-clip-text text-transparent tracking-tight">
             InfraDesk | v2.2
         </h1>
 
-        <p class="text-stale-400 text-lg md:text-xl mb-12 max-w-2xl">
+        <p class="text-slate-300 text-base sm:text-lg md:text-xl mb-4 md:mb-6 max-w-2xl">
             Sistema de Gestión del Departamento de Informática (SGDI)
         </p>
 
-        <p class="text-slate-400 text-lg md:text-xl mb-12 max-w-2xl">
+        <p class="text-slate-400 text-sm sm:text-base md:text-lg mb-8 md:mb-12 max-w-2xl">
             Plataforma centralizada para la gestión de recursos y asistencia técnica. Seleccione el módulo al que desea
             acceder.
         </p>
 
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 w-full max-w-2xl">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 w-full max-w-2xl">
             <!-- Card Módulo de Tickets -->
             @if (!auth()->check() || auth()->user()->can('tickets.ver'))
                 <a href="{{ route('tickets.dashboard') }}"

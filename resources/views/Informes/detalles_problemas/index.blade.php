@@ -16,16 +16,18 @@
     @endphp
     <div class="w-full max-w-7xl animate-fade-in-up">
         <!-- Encabezado y Acción Principal -->
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 sm:mb-8">
             <div>
-                <h1 class="text-3xl font-bold bg-gradient-to-r from-blue-400 to-indigo-300 bg-clip-text text-transparent">
+                <h1
+                    class="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-blue-400 to-indigo-300 bg-clip-text text-transparent">
                     Problemas Comunes
                 </h1>
-                <p class="text-white/70 mt-1">Administra los detalles generales por tipo de problema para los informes</p>
+                <p class="text-sm sm:text-base text-white/70 mt-1">Administra los detalles generales por tipo de problema
+                    para los informes</p>
             </div>
             @can('detalles.gestionar')
                 <a href="{{ route('detalles-problemas.create') }}"
-                    class="inline-flex items-center justify-center px-6 py-3 bg-gradient-to-r from-blue-500 to-indigo-500 hover:opacity-90 text-white font-bold rounded-xl shadow-[0_0_15px_rgba(59,130,246,0.3)] hover:shadow-[0_0_25px_rgba(59,130,246,0.5)] transition-all gap-2 group">
+                    class="w-full md:w-auto inline-flex items-center justify-center px-6 py-3 bg-gradient-to-r from-blue-500 to-indigo-500 hover:opacity-90 text-white font-bold rounded-xl shadow-[0_0_15px_rgba(59,130,246,0.3)] hover:shadow-[0_0_25px_rgba(59,130,246,0.5)] transition-all gap-2 group">
                     <svg class="w-5 h-5 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor"
                         viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
@@ -40,28 +42,29 @@
         </div>
 
         <!-- Barra de búsqueda -->
-        <div class="mb-4">
+        <div class="mb-2">
             <x-barra_de_busqueda placeholder="Buscar por detalle o tipo de problema..."></x-barra_de_busqueda>
         </div>
 
         <!-- Filtros por tipo de problema -->
-        <div class="flex flex-wrap items-center gap-2 mb-4">
+        <div class="flex flex-nowrap md:flex-wrap overflow-x-auto items-center gap-2 mb-4 pb-1">
             <a href="{{ route('detalles-problemas.index', array_filter(['search' => request('search')])) }}"
-                class="px-4 py-1.5 rounded-full text-sm border transition-all {{ !$filtroTipo ? 'bg-white/15 border-white/30 text-white font-medium' : 'border-white/10 text-white/60 hover:text-white hover:bg-white/5' }}">
+                class="shrink-0 whitespace-nowrap px-4 py-1.5 rounded-full text-sm border transition-all {{ !$filtroTipo ? 'bg-white/15 border-white/30 text-white font-medium' : 'border-white/10 text-white/60 hover:text-white hover:bg-white/5' }}">
                 Todos
             </a>
             @foreach ($tiposProblema as $tipo)
                 <a href="{{ route('detalles-problemas.index', array_filter(['tipo' => $tipo, 'search' => request('search')])) }}"
-                    class="px-4 py-1.5 rounded-full text-sm border transition-all {{ $filtroTipo === $tipo ? 'bg-white/15 border-white/30 text-white font-medium' : 'border-white/10 text-white/60 hover:text-white hover:bg-white/5' }}">
+                    class="shrink-0 whitespace-nowrap px-4 py-1.5 rounded-full text-sm border transition-all {{ $filtroTipo === $tipo ? 'bg-white/15 border-white/30 text-white font-medium' : 'border-white/10 text-white/60 hover:text-white hover:bg-white/5' }}">
                     {{ $tipo }}
                 </a>
             @endforeach
         </div>
 
-        <!-- Tabla -->
+        <!-- Contenedor responsive: Tabla (escritorio) + Tarjetas (móvil) -->
         <div
-            class="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl shadow-[0_0_40px_rgba(0,0,0,0.3)] overflow-hidden">
-            <div class="overflow-x-auto">
+            class="md:bg-white/5 md:backdrop-blur-xl md:border md:border-white/10 md:rounded-2xl md:shadow-[0_0_40px_rgba(0,0,0,0.3)] md:overflow-hidden">
+            <!-- Vista tabla (escritorio) -->
+            <div class="hidden md:block overflow-x-auto">
                 <table class="w-full text-left border-collapse text-sm">
                     <thead>
                         <tr class="bg-blue-600/10 border-b border-white/10 text-[#1CD6CE]">
@@ -77,7 +80,7 @@
                                 <td class="px-6 py-4 font-medium text-white/50">#{{ $detalle->id }}</td>
                                 <td class="px-6 py-4 whitespace-nowrap">
                                     <span
-                                        class="px-3 py-1 rounded-full text-xs font-medium border {{ $badgesTipo[$detalle->tipo_problema] ?? 'bg-white/10 text-white border-white/20' }}">
+                                        class="px-3 py-1 rounded-full text-xs font-medium border {{ $badgesTipo[$detalle->tipo_problema] ?? \App\Models\Tickets\Ticket::badgeTipo($detalle->tipo_problema) }}">
                                         {{ $detalle->tipo_problema }}
                                     </span>
                                 </td>
@@ -85,7 +88,7 @@
                                 <td class="px-6 py-4 text-right">
                                     <div class="flex items-center justify-end gap-2">
                                         <a href="{{ route('detalles-problemas.show', $detalle->id) }}"
-                                            class="p-2 text-white/60 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
+                                            class="p-2 text-white/70 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
                                             title="Ver detalle">
                                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -97,7 +100,7 @@
                                         </a>
                                         @can('detalles.gestionar')
                                             <a href="{{ route('detalles-problemas.edit', $detalle->id) }}"
-                                                class="p-2 text-white/60 hover:text-blue-400 hover:bg-blue-400/10 rounded-lg transition-colors"
+                                                class="p-2 text-white/70 hover:text-blue-400 hover:bg-blue-400/10 rounded-lg transition-colors"
                                                 title="Editar">
                                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -119,7 +122,48 @@
                     </tbody>
                 </table>
             </div>
-            @include('layouts.pagination', ['paginator' => $detalles])
+
+            <!-- Vista tarjetas independientes (móvil) -->
+            <div class="md:hidden space-y-3">
+                @forelse ($detalles as $detalle)
+                    <article class="bg-slate-900/70 border border-white/10 rounded-2xl p-4 shadow-xl space-y-3">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-xs font-mono text-white/45">#{{ $detalle->id }}</span>
+                            <span
+                                class="px-2.5 py-0.5 rounded-full text-[11px] font-medium border {{ $badgesTipo[$detalle->tipo_problema] ?? \App\Models\Tickets\Ticket::badgeTipo($detalle->tipo_problema) }}">
+                                {{ $detalle->tipo_problema }}
+                            </span>
+                        </div>
+                        <p class="text-sm font-semibold text-white break-words">{{ $detalle->detalle }}</p>
+                        <div class="pt-3 border-t border-white/10 flex items-center justify-end gap-2">
+                            @can('detalles.gestionar')
+                                <a href="{{ route('detalles-problemas.edit', $detalle->id) }}"
+                                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-white/5 text-blue-300 border border-white/15 hover:bg-blue-400/10 transition-colors">
+                                    Editar
+                                </a>
+                            @endcan
+                            <a href="{{ route('detalles-problemas.show', $detalle->id) }}"
+                                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white/5 text-white border border-white/15 hover:bg-white/10 transition-colors">
+                                <span>Ver detalle</span>
+                                <svg class="w-3.5 h-3.5 text-white/60" fill="none" stroke="currentColor"
+                                    viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M9 5l7 7-7 7"></path>
+                                </svg>
+                            </a>
+                        </div>
+                    </article>
+                @empty
+                    <div
+                        class="bg-slate-900/70 border border-white/10 rounded-2xl p-8 text-center text-white/50 text-sm">
+                        No hay detalles de problemas registrados con estos filtros.
+                    </div>
+                @endforelse
+            </div>
+
+            <div class="mt-2 md:mt-0 [&>div]:border-t-0 md:[&>div]:border-t">
+                @include('layouts.pagination', ['paginator' => $detalles])
+            </div>
         </div>
     </div>
 @endsection

@@ -21,20 +21,21 @@
 
     <div class="w-full max-w-7xl">
         <!-- Encabezado -->
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 sm:mb-8">
             <div>
-                <h1 class="text-3xl font-bold bg-gradient-to-r from-blue-400 to-indigo-300 bg-clip-text text-transparent">
+                <h1
+                    class="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-blue-400 to-indigo-300 bg-clip-text text-transparent">
                     Estadísticas de Movimientos
                 </h1>
-                <p class="text-white/70 mt-1">
+                <p class="text-sm sm:text-base text-white/70 mt-1">
                     Distribución mensual correspondiente a {{ $nombreMes }}
                 </p>
             </div>
         </div>
 
         <!-- Barra de filtros -->
-        <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
-            <div class="flex items-center gap-3">
+        <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 sm:gap-4 mb-6">
+            <div class="flex flex-wrap items-center gap-2.5 sm:gap-3">
                 <div class="relative inline-flex items-center">
                     <button type="button" id="btn-filtro-mes"
                         class="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-sm font-semibold bg-white/10 hover:bg-white/15 border border-white/20 text-white shadow-md transition-all cursor-pointer">
@@ -74,32 +75,31 @@
                 @endif
             </div>
 
-            <div class="flex flex-wrap items-center gap-2">
+            <div class="grid grid-cols-2 sm:flex items-center gap-2">
                 <a href="{{ route('menu_bientes', ['mes' => $mesSeleccionado, 'vista' => 'movimientos']) }}"
-                    class="px-4 py-2 rounded-xl text-sm border transition-all {{ !$esVistaUsuarios ? 'bg-blue-500/25 border-blue-400/50 text-white font-semibold shadow-md' : 'bg-white/5 border-white/10 text-white/70 hover:text-white hover:bg-white/10' }}">
+                    class="text-center px-4 py-2 rounded-xl text-sm border transition-all {{ !$esVistaUsuarios ? 'bg-blue-500/25 border-blue-400/50 text-white font-semibold shadow-md' : 'bg-white/5 border-white/10 text-white/70 hover:text-white hover:bg-white/10' }}">
                     Movimientos
                 </a>
                 <a href="{{ route('menu_bientes', ['mes' => $mesSeleccionado, 'vista' => 'usuarios']) }}"
-                    class="px-4 py-2 rounded-xl text-sm border transition-all {{ $esVistaUsuarios ? 'bg-[#1CD6CE]/20 border-[#1CD6CE]/50 text-white font-semibold shadow-md' : 'bg-white/5 border-white/10 text-white/60 hover:text-white hover:bg-white/10' }}">
+                    class="text-center px-4 py-2 rounded-xl text-sm border transition-all {{ $esVistaUsuarios ? 'bg-[#1CD6CE]/20 border-[#1CD6CE]/50 text-white font-semibold shadow-md' : 'bg-white/5 border-white/10 text-white/60 hover:text-white hover:bg-white/10' }}">
                     Usuarios
                 </a>
             </div>
         </div>
 
         <!-- Gráfico circular (Chart.js) -->
-        <div
-            class="bg-slate-900/60 border border-white/10 rounded-2xl shadow-xl p-6 mb-8">
+        <div class="bg-slate-900/60 border border-white/10 rounded-2xl shadow-xl p-4 sm:p-6 mb-6 sm:mb-8">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-                <h2 class="text-lg font-bold text-white">
+                <h2 class="text-base sm:text-lg font-bold text-white">
                     {{ $esVistaUsuarios ? 'Usuarios con más movimientos del mes' : 'Préstamos y transferencias del mes' }}
                 </h2>
                 <span
-                    class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-white/10 border border-white/15 text-white/80">
+                    class="self-start sm:self-auto inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-white/10 border border-white/15 text-white/80">
                     Total del mes: {{ $totalMes }}
                 </span>
             </div>
 
-            <div id="contenedor-grafico" class="relative h-80 w-full {{ $totalMes === 0 ? 'hidden' : '' }}">
+            <div id="contenedor-grafico" class="relative h-64 sm:h-80 w-full {{ $totalMes === 0 ? 'hidden' : '' }}">
                 <canvas id="grafico-estadisticas" data-chart-type="pie"
                     data-chart-data='@json($datosGrafico)'
                     data-chart-label="Movimientos"
@@ -113,15 +113,15 @@
         </div>
 
         <!-- Tarjetas de estado de préstamos del mes -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="grid grid-cols-2 gap-3 md:gap-6">
             <div
-                class="bg-slate-900/60 border border-[#FEDB39]/30 rounded-2xl p-6 shadow-xl flex items-center justify-between">
+                class="bg-slate-900/60 border border-[#FEDB39]/30 rounded-2xl p-4 md:p-6 shadow-xl flex items-center justify-between gap-2">
                 <div>
-                    <p class="text-sm font-medium text-white/60">Préstamos pendientes de devolución</p>
-                    <p class="text-4xl font-bold text-[#FEDB39] mt-2">{{ $prestamosPendientes }}</p>
+                    <p class="text-xs md:text-sm font-medium text-white/60">Préstamos pendientes de devolución</p>
+                    <p class="text-2xl md:text-4xl font-bold text-[#FEDB39] mt-1 md:mt-2">{{ $prestamosPendientes }}</p>
                 </div>
-                <div class="p-3.5 rounded-xl bg-[#FEDB39]/15 text-[#FEDB39]">
-                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <div class="hidden sm:block p-3 md:p-3.5 rounded-xl bg-[#FEDB39]/15 text-[#FEDB39] shrink-0">
+                    <svg class="w-6 h-6 md:w-8 md:h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                             d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                     </svg>
@@ -129,13 +129,13 @@
             </div>
 
             <div
-                class="bg-slate-900/60 border border-green-400/30 rounded-2xl p-6 shadow-xl flex items-center justify-between">
+                class="bg-slate-900/60 border border-green-400/30 rounded-2xl p-4 md:p-6 shadow-xl flex items-center justify-between gap-2">
                 <div>
-                    <p class="text-sm font-medium text-white/60">Préstamos devueltos (cerrados)</p>
-                    <p class="text-4xl font-bold text-green-300 mt-2">{{ $prestamosCerrados }}</p>
+                    <p class="text-xs md:text-sm font-medium text-white/60">Préstamos devueltos (cerrados)</p>
+                    <p class="text-2xl md:text-4xl font-bold text-green-300 mt-1 md:mt-2">{{ $prestamosCerrados }}</p>
                 </div>
-                <div class="p-3.5 rounded-xl bg-green-500/15 text-green-300">
-                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <div class="hidden sm:block p-3 md:p-3.5 rounded-xl bg-green-500/15 text-green-300 shrink-0">
+                    <svg class="w-6 h-6 md:w-8 md:h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                             d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                     </svg>

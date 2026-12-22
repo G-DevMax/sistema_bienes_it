@@ -15,13 +15,15 @@
         $filtroTipo = request('tipo');
     @endphp
     <div class="w-full max-w-7xl animate-fade-in-up">
-        <!-- Encabezado y Acción Principal -->
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+        <!-- Encabezado -->
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 sm:mb-8">
             <div>
-                <h1 class="text-3xl font-bold bg-gradient-to-r from-blue-400 to-indigo-300 bg-clip-text text-transparent">
+                <h1
+                    class="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-blue-400 to-indigo-300 bg-clip-text text-transparent">
                     Informes
                 </h1>
-                <p class="text-white/70 mt-1">Registra y consulta los informes de asistencia técnica</p>
+                <p class="text-sm sm:text-base text-white/70 mt-1">Registra y consulta los informes de asistencia técnica
+                </p>
             </div>
         </div>
 
@@ -30,28 +32,29 @@
         </div>
 
         <!-- Barra de búsqueda -->
-        <div class="mb-4">
+        <div class="mb-2">
             <x-barra_de_busqueda placeholder="Buscar por funcionario o título..."></x-barra_de_busqueda>
         </div>
 
         <!-- Filtros por tipo de problema -->
-        <div class="flex flex-wrap items-center gap-2 mb-4">
+        <div class="flex flex-nowrap md:flex-wrap overflow-x-auto items-center gap-2 mb-4 pb-1">
             <a href="{{ route('informes.index', array_filter(['search' => request('search')])) }}"
-                class="px-4 py-1.5 rounded-full text-sm border transition-all {{ !$filtroTipo ? 'bg-white/15 border-white/30 text-white font-medium' : 'border-white/10 text-white/60 hover:text-white hover:bg-white/5' }}">
+                class="shrink-0 whitespace-nowrap px-4 py-1.5 rounded-full text-sm border transition-all {{ !$filtroTipo ? 'bg-white/15 border-white/30 text-white font-medium' : 'border-white/10 text-white/60 hover:text-white hover:bg-white/5' }}">
                 Todos
             </a>
             @foreach ($tiposProblema as $tipo)
                 <a href="{{ route('informes.index', array_filter(['tipo' => $tipo, 'search' => request('search')])) }}"
-                    class="px-4 py-1.5 rounded-full text-sm border transition-all {{ $filtroTipo === $tipo ? 'bg-white/15 border-white/30 text-white font-medium' : 'border-white/10 text-white/60 hover:text-white hover:bg-white/5' }}">
+                    class="shrink-0 whitespace-nowrap px-4 py-1.5 rounded-full text-sm border transition-all {{ $filtroTipo === $tipo ? 'bg-white/15 border-white/30 text-white font-medium' : 'border-white/10 text-white/60 hover:text-white hover:bg-white/5' }}">
                     {{ $tipo }}
                 </a>
             @endforeach
         </div>
 
-        <!-- Tabla -->
+        <!-- Contenedor responsive: Tabla (escritorio) + Tarjetas (móvil) -->
         <div
-            class="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl shadow-[0_0_40px_rgba(0,0,0,0.3)] overflow-hidden">
-            <div class="overflow-x-auto">
+            class="md:bg-white/5 md:backdrop-blur-xl md:border md:border-white/10 md:rounded-2xl md:shadow-[0_0_40px_rgba(0,0,0,0.3)] md:overflow-hidden">
+            <!-- Vista tabla (escritorio) -->
+            <div class="hidden md:block overflow-x-auto">
                 <table class="w-full text-left border-collapse text-sm">
                     <thead>
                         <tr class="bg-blue-600/10 border-b border-white/10 text-[#1CD6CE]">
@@ -74,7 +77,7 @@
                                 <td class="px-6 py-4">{{ $informe->funcionario->nombre ?? '—' }}</td>
                                 <td class="px-6 py-4 whitespace-nowrap">
                                     <span
-                                        class="px-3 py-1 rounded-full text-xs font-medium border {{ $badgesTipo[$informe->tipo_problema] ?? 'bg-white/10 text-white border-white/20' }}">
+                                        class="px-3 py-1 rounded-full text-xs font-medium border {{ $badgesTipo[$informe->tipo_problema] ?? \App\Models\Tickets\Ticket::badgeTipo($informe->tipo_problema) }}">
                                         {{ $informe->tipo_problema }}
                                     </span>
                                 </td>
@@ -84,7 +87,7 @@
                                 <td class="px-6 py-4 text-right">
                                     <div class="flex items-center justify-end gap-2">
                                         <a href="{{ route('informes.show', $informe->id) }}"
-                                            class="p-2 text-white/60 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
+                                            class="p-2 text-white/70 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
                                             title="Ver detalle">
                                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -96,7 +99,7 @@
                                         </a>
                                         @can('informes.editar')
                                             <a href="{{ route('informes.edit', $informe->id) }}"
-                                                class="p-2 text-white/60 hover:text-blue-400 hover:bg-blue-400/10 rounded-lg transition-colors"
+                                                class="p-2 text-white/70 hover:text-blue-400 hover:bg-blue-400/10 rounded-lg transition-colors"
                                                 title="Editar">
                                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -118,7 +121,68 @@
                     </tbody>
                 </table>
             </div>
-            @include('layouts.pagination', ['paginator' => $informes])
+
+            <!-- Vista tarjetas independientes (móvil) -->
+            <div class="md:hidden space-y-3">
+                @forelse ($informes as $informe)
+                    <article class="bg-slate-900/70 border border-white/10 rounded-2xl p-4 shadow-xl space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs font-mono text-white/45">#{{ $informe->id }}</span>
+                                <span
+                                    class="px-2.5 py-0.5 rounded-full text-[11px] font-medium border {{ $badgesTipo[$informe->tipo_problema] ?? \App\Models\Tickets\Ticket::badgeTipo($informe->tipo_problema) }}">
+                                    {{ $informe->tipo_problema }}
+                                </span>
+                            </div>
+                            <span class="text-xs text-white/55">
+                                {{ $informe->created_at?->format('d/m/Y H:i') }}
+                            </span>
+                        </div>
+
+                        <div>
+                            <h2 class="text-base font-bold text-white break-words">{{ $informe->titulo }}</h2>
+                            <p class="text-xs text-white/55 mt-0.5">{{ $informe->detalleTexto() }}</p>
+                        </div>
+
+                        <p class="text-xs text-white/75">
+                            <span class="text-white/45">Funcionario:</span>
+                            <span class="text-white font-medium">{{ $informe->funcionario->nombre ?? '—' }}</span>
+                        </p>
+
+                        <div class="pt-3 border-t border-white/10 flex items-center justify-end gap-2">
+                            @can('informes.editar')
+                                <a href="{{ route('informes.edit', $informe->id) }}"
+                                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-white/5 text-blue-300 border border-white/15 hover:bg-blue-400/10 transition-colors">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z">
+                                        </path>
+                                    </svg>
+                                    Editar
+                                </a>
+                            @endcan
+                            <a href="{{ route('informes.show', $informe->id) }}"
+                                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white/5 text-white border border-white/15 hover:bg-white/10 transition-colors">
+                                <span>Detalles</span>
+                                <svg class="w-3.5 h-3.5 text-white/60" fill="none" stroke="currentColor"
+                                    viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M9 5l7 7-7 7"></path>
+                                </svg>
+                            </a>
+                        </div>
+                    </article>
+                @empty
+                    <div
+                        class="bg-slate-900/70 border border-white/10 rounded-2xl p-8 text-center text-white/50 text-sm">
+                        No hay informes registrados con estos filtros.
+                    </div>
+                @endforelse
+            </div>
+
+            <div class="mt-2 md:mt-0 [&>div]:border-t-0 md:[&>div]:border-t">
+                @include('layouts.pagination', ['paginator' => $informes])
+            </div>
         </div>
     </div>
 @endsection

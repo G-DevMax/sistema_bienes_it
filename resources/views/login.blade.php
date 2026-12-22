@@ -4,17 +4,18 @@
 
 @section('content')
     <div class="w-full max-w-md animate-fade-in-up">
-        <div class="text-center mb-8">
-            <h1 class="text-4xl font-bold bg-gradient-to-r from-blue-400 to-indigo-300 bg-clip-text text-transparent mb-2">
+        <div class="text-center mb-6 sm:mb-8">
+            <h1
+                class="text-3xl sm:text-4xl font-bold bg-gradient-to-r from-blue-400 to-indigo-300 bg-clip-text text-transparent mb-2">
                 Accede a InfraDesk</h1>
-            <p class="text-white/70 text-lg">Ingresa tus credenciales para acceder al sistema</p>
+            <p class="text-white/70 text-base sm:text-lg">Ingresa tus credenciales para acceder al sistema</p>
         </div>
 
         <!-- Mensaje dinamico -->
         @include('layouts.alerts')
 
         <div
-            class="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl p-8 shadow-[0_0_40px_rgba(59,130,246,0.1)]">
+            class="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl p-5 sm:p-8 shadow-[0_0_40px_rgba(59,130,246,0.1)]">
             <form action="{{ route('login.post') }}" method="POST">
                 @csrf
                 <div class="mb-6">
@@ -65,10 +66,10 @@
             </form>
         </div>
     </div>
-    <div class="text-center mt-4">
-        <button
-            class="w-full px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:opacity-90 text-white font-semibold rounded-xl shadow-lg shadow-blue-500/30 hover:shadow-blue-500/50 hover:-translate-y-0.5 transition-all">
-            <a href="/">Volver al Menú Principal</a>
-        </button>
+    <div class="w-full max-w-md text-center mt-4">
+        <a href="/"
+            class="block w-full px-6 py-3 bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold rounded-xl transition-all">
+            Volver al Menú Principal
+        </a>
     </div>
 @endsection

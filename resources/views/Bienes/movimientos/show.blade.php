@@ -17,17 +17,17 @@
 @endphp
 <div class="w-full max-w-5xl animate-fade-in-up">
     <!-- Encabezado -->
-    <div class="flex items-center justify-between mb-8">
-        <div class="flex items-center gap-4">
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 sm:mb-8">
+        <div class="flex items-start sm:items-center gap-3 sm:gap-4 min-w-0">
             <a href="{{ route('movimientos.index') }}"
-                class="p-2 text-white/50 hover:text-white hover:bg-white/10 rounded-xl transition-all">
+                class="p-2 text-white/50 hover:text-white hover:bg-white/10 rounded-xl transition-all shrink-0">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
                 </svg>
             </a>
-            <div>
-                <div class="flex items-center gap-3">
-                    <h1 class="text-3xl font-bold text-white">
+            <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                    <h1 class="text-2xl sm:text-3xl font-bold text-white">
                         Movimiento #{{ $movimiento->id }}
                     </h1>
                     <span class="px-3 py-1 rounded-full text-xs font-medium border {{ $badgesTipo[$movimiento->tipo_movimiento] ?? 'bg-white/10 border-white/20' }}">
@@ -37,20 +37,20 @@
                         <span class="px-3 py-1 rounded-full text-xs font-medium border bg-white/10 text-white/60 border-white/20">Anulado</span>
                     @endif
                 </div>
-                <p class="text-white/60 mt-1">Registrado el {{ $movimiento->fecha_movimiento->format('d/m/Y \a \l\a\s H:i') }} por {{ $movimiento->usuario->name ?? 'Sistema' }}</p>
+                <p class="text-sm text-white/60 mt-1">Registrado el {{ $movimiento->fecha_movimiento->format('d/m/Y \a \l\a\s H:i') }} por {{ $movimiento->usuario->name ?? 'Sistema' }}</p>
             </div>
         </div>
         
         @if (!$anulado)
-            <div class="flex items-center gap-3">
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full md:w-auto shrink-0">
                 <a href="{{ route('movimientos.planilla', $movimiento->id) }}" id="btn-imprimir-planilla"
-                    class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold border border-[#1CD6CE]/40 text-[#1CD6CE] hover:bg-[#1CD6CE]/10 transition-all">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+                    class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border border-[#1CD6CE]/40 text-[#1CD6CE] hover:bg-[#1CD6CE]/10 transition-all">
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
                     Imprimir Planilla (Excel)
                 </a>
                 @can('bienes.eliminar')
-                    <button onclick="document.getElementById('modal-anular').showModal()"
-                        class="px-4 py-2 rounded-xl text-sm font-semibold border border-white/20 text-white/70 hover:bg-white/10 hover:text-white transition-all">
+                    <button type="button" onclick="document.getElementById('modal-anular').showModal()"
+                        class="px-4 py-2.5 rounded-xl text-sm font-semibold border border-white/20 text-white/75 hover:bg-white/10 hover:text-white transition-all cursor-pointer">
                         Anular Movimiento
                     </button>
                 @endcan
@@ -81,9 +81,9 @@
         <!-- Detalles del Movimiento (Columna izquierda) -->
         <div class="md:col-span-2 space-y-6">
             <!-- Info principal -->
-            <div class="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl p-6 shadow-lg">
+            <div class="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl p-5 sm:p-6 shadow-lg">
                 <h3 class="text-lg font-bold text-white mb-4 border-b border-white/10 pb-2">Información General</h3>
-                <div class="grid grid-cols-2 gap-y-4 gap-x-6">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-y-4 gap-x-6">
                     <div>
                         <span class="block text-xs font-medium text-white/50 mb-1">Item</span>
                         <div class="font-medium text-white">
@@ -150,11 +150,11 @@
 
             <!-- Hijos (devoluciones/bajas derivadas de esta entrega) -->
             @if ($movimiento->esEntrega() && $movimiento->hijos->isNotEmpty())
-                <div class="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl p-6 shadow-lg">
+                <div class="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl p-5 sm:p-6 shadow-lg">
                     <h3 class="text-lg font-bold text-white mb-4 border-b border-white/10 pb-2">Historial de esta entrega</h3>
                     <div class="space-y-3">
                         @foreach ($movimiento->hijos as $hijo)
-                            <div class="flex items-center justify-between p-3 rounded-xl bg-white/5 border border-white/10 {{ $hijo->estaAnulado() ? 'opacity-50' : '' }}">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-white/5 border border-white/10 {{ $hijo->estaAnulado() ? 'opacity-50' : '' }}">
                                 <div>
                                     <div class="flex items-center gap-2">
                                         <span class="font-bold text-sm text-white">#{{ $hijo->id }}</span>
@@ -183,7 +183,7 @@
         <!-- Acciones sobre entregas pendientes (Columna derecha) -->
         <div class="md:col-span-1">
             @if ($movimiento->esEntrega() && !$anulado)
-                <div class="bg-white/5 backdrop-blur-xl border border-[#1CD6CE]/30 rounded-2xl p-6 shadow-[0_0_30px_rgba(28,214,206,0.1)] sticky top-24">
+                <div class="bg-white/5 backdrop-blur-xl border border-[#1CD6CE]/30 rounded-2xl p-5 sm:p-6 shadow-[0_0_30px_rgba(28,214,206,0.1)] md:sticky md:top-24">
                     <h3 class="text-lg font-bold text-white mb-2">Situación Actual</h3>
                     
                     <div class="mb-6">
@@ -268,7 +268,7 @@
                                         <form action="{{ route('movimientos.baja', $movimiento->id) }}" method="POST">
                                             @csrf
                                             <div class="space-y-3">
-                                                <div class="flex gap-3">
+                                                <div class="flex flex-col sm:flex-row gap-3">
                                                     <div class="flex-1">
                                                         <label class="block text-xs font-medium text-white/70 mb-1">Cantidad</label>
                                                         <input type="number" name="cantidad" min="1" max="{{ $pendiente }}" value="{{ $pendiente }}" required
@@ -310,11 +310,11 @@
 
 @can('bienes.eliminar')
     <!-- Modal para anular -->
-    <dialog id="modal-anular" class="bg-transparent backdrop:bg-white/5 backdrop:backdrop-blur-sm p-0 m-auto w-full max-w-md rounded-2xl shadow-2xl border border-white/20">
-        <div class="bg-slate-900 p-6 text-white w-full">
+    <dialog id="modal-anular" class="bg-transparent backdrop:bg-slate-950/75 backdrop:backdrop-blur-sm p-0 m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl shadow-2xl border border-white/20">
+        <div class="bg-slate-900 p-5 sm:p-6 text-white w-full">
             <div class="flex items-center justify-between mb-4">
                 <h3 class="text-xl font-bold text-[#ff5c86]">Anular Movimiento</h3>
-                <button onclick="document.getElementById('modal-anular').close()" class="p-1 text-white/50 hover:text-white rounded-lg">
+                <button type="button" onclick="document.getElementById('modal-anular').close()" class="p-1.5 text-white/50 hover:text-white rounded-lg cursor-pointer">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                 </button>
             </div>
@@ -328,13 +328,13 @@
                     <input type="text" name="motivo_anulacion" required placeholder="Ej. Error de tipeo, asignación incorrecta"
                         class="w-full px-4 py-3 bg-white/5 border border-white/20 rounded-xl text-white placeholder-white/40 focus:outline-none focus:border-[#ff5c86]">
                 </div>
-                <div class="flex gap-3 justify-end mt-6">
+                <div class="flex flex-col-reverse sm:flex-row gap-2.5 sm:gap-3 justify-end mt-6">
                     <button type="button" onclick="document.getElementById('modal-anular').close()"
-                        class="px-5 py-2.5 rounded-xl border border-white/20 hover:bg-white/5 transition-colors font-semibold">
+                        class="w-full sm:w-auto px-5 py-2.5 rounded-xl border border-white/20 hover:bg-white/5 transition-colors font-semibold cursor-pointer">
                         Cancelar
                     </button>
                     <button type="submit"
-                        class="px-5 py-2.5 rounded-xl bg-[#D61C4E] hover:bg-[#b81742] text-white transition-colors font-bold shadow-blue-500/30">
+                        class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-[#D61C4E] hover:bg-[#b81742] text-white transition-colors font-bold shadow-blue-500/30 cursor-pointer">
                         Confirmar Anulación
                     </button>
                 </div>
