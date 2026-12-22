@@ -509,6 +509,22 @@ document.addEventListener('DOMContentLoaded', () => {
             span.textContent = String(badge);
             boton.appendChild(span);
         });
+
+        const btnFunciones = document.querySelector('[data-open-sheet="funciones"] .relative');
+        if (btnFunciones) {
+            const actualMovil = btnFunciones.querySelector('[data-mobile-funciones-badge]');
+            if (badge === null || badge === undefined || Number(badge) < 1) {
+                actualMovil?.remove();
+            } else if (actualMovil) {
+                actualMovil.textContent = String(badge);
+            } else {
+                const span = document.createElement('span');
+                span.setAttribute('data-mobile-funciones-badge', '');
+                span.className = 'absolute -top-1.5 -right-2.5 inline-flex items-center justify-center min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-amber-500 text-slate-950 text-[10px] font-bold leading-none';
+                span.textContent = String(badge);
+                btnFunciones.appendChild(span);
+            }
+        }
     };
 
     const crearElementoTexto = (tag, className, text) => {
@@ -714,66 +730,90 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
-// Control del sidebar vertical (colapso persistente en escritorio y cajón deslizable en móvil)
+// Control del sidebar vertical (escritorio) y bottom sheets (móvil)
 document.addEventListener('DOMContentLoaded', () => {
-    const sidebar = document.getElementById('app-sidebar');
-    if (!sidebar) {
+    const btnToggle = document.getElementById('btn-toggle-sidebar');
+    if (btnToggle) {
+        const sincronizarToggleDesktop = () => {
+            const colapsado = document.documentElement.dataset.sidebarCollapsed === 'true';
+            btnToggle.setAttribute('aria-expanded', String(!colapsado));
+        };
+
+        btnToggle.addEventListener('click', () => {
+            const colapsado = document.documentElement.dataset.sidebarCollapsed === 'true';
+            if (colapsado) {
+                delete document.documentElement.dataset.sidebarCollapsed;
+            } else {
+                document.documentElement.dataset.sidebarCollapsed = 'true';
+            }
+            try {
+                localStorage.setItem('infradesk_sidebar_collapsed', colapsado ? '0' : '1');
+            } catch (_) {}
+            sincronizarToggleDesktop();
+        });
+
+        sincronizarToggleDesktop();
+    }
+
+    const bottomNav = document.getElementById('mobile-bottom-nav');
+    const backdrop = document.getElementById('mobile-sheet-backdrop');
+    if (!bottomNav || !backdrop) {
         return;
     }
 
-    const btnToggle = document.getElementById('btn-toggle-sidebar');
-    const btnAbrir = document.getElementById('btn-abrir-sidebar');
-    const btnCerrar = document.getElementById('btn-cerrar-sidebar');
-    const backdrop = document.getElementById('sidebar-backdrop');
+    const sheets = {
+        modulos: document.getElementById('sheet-modulos'),
+        funciones: document.getElementById('sheet-funciones'),
+    };
+    const botonesAbrir = bottomNav.querySelectorAll('[data-open-sheet]');
+    let activo = null;
 
-    const sincronizarToggleDesktop = () => {
-        const colapsado = document.documentElement.dataset.sidebarCollapsed === 'true';
-        btnToggle?.setAttribute('aria-expanded', String(!colapsado));
+    const cerrarSheets = () => {
+        Object.values(sheets).forEach((el) => el?.classList.add('hidden'));
+        backdrop.classList.add('hidden');
+        document.body.classList.remove('overflow-hidden', 'md:overflow-auto');
+        botonesAbrir.forEach((btn) => {
+            btn.setAttribute('aria-expanded', 'false');
+            btn.classList.remove('text-blue-400');
+            btn.classList.add('text-slate-400');
+        });
+        activo = null;
     };
 
-    const setMenuMovil = (abierto) => {
-        if (abierto) {
-            sidebar.dataset.mobileOpen = 'true';
-            sidebar.classList.remove('-translate-x-full');
-            sidebar.classList.add('translate-x-0');
-            backdrop?.classList.remove('hidden');
-            document.body.classList.add('overflow-hidden', 'md:overflow-auto');
-        } else {
-            delete sidebar.dataset.mobileOpen;
-            sidebar.classList.add('-translate-x-full');
-            sidebar.classList.remove('translate-x-0');
-            backdrop?.classList.add('hidden');
-            document.body.classList.remove('overflow-hidden', 'md:overflow-auto');
+    const alternarSheet = (nombre) => {
+        if (activo === nombre) {
+            cerrarSheets();
+            return;
         }
-        btnAbrir?.setAttribute('aria-expanded', String(abierto));
+        cerrarSheets();
+        const objetivo = sheets[nombre];
+        if (!objetivo) {
+            return;
+        }
+        objetivo.classList.remove('hidden');
+        backdrop.classList.remove('hidden');
+        document.body.classList.add('overflow-hidden', 'md:overflow-auto');
+        const btnActivo = bottomNav.querySelector(`[data-open-sheet="${nombre}"]`);
+        btnActivo?.setAttribute('aria-expanded', 'true');
+        btnActivo?.classList.remove('text-slate-400');
+        btnActivo?.classList.add('text-blue-400');
+        activo = nombre;
     };
 
-    btnToggle?.addEventListener('click', () => {
-        const colapsado = document.documentElement.dataset.sidebarCollapsed === 'true';
-        if (colapsado) {
-            delete document.documentElement.dataset.sidebarCollapsed;
-        } else {
-            document.documentElement.dataset.sidebarCollapsed = 'true';
-        }
-        try {
-            localStorage.setItem('infradesk_sidebar_collapsed', colapsado ? '0' : '1');
-        } catch (_) {}
-        sincronizarToggleDesktop();
+    botonesAbrir.forEach((btn) => {
+        btn.addEventListener('click', () => alternarSheet(btn.dataset.openSheet));
     });
 
-    btnAbrir?.addEventListener('click', () => setMenuMovil(true));
-    btnCerrar?.addEventListener('click', () => setMenuMovil(false));
-    backdrop?.addEventListener('click', () => setMenuMovil(false));
-
-    sidebar.querySelectorAll('[data-abrir-recordatorios]').forEach((btn) => {
-        btn.addEventListener('click', () => setMenuMovil(false));
+    backdrop.addEventListener('click', cerrarSheets);
+    document.querySelectorAll('[data-close-sheet]').forEach((btn) => {
+        btn.addEventListener('click', cerrarSheets);
     });
-
+    document.querySelectorAll('#sheet-funciones [data-abrir-recordatorios]').forEach((btn) => {
+        btn.addEventListener('click', cerrarSheets);
+    });
     document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && sidebar.dataset.mobileOpen === 'true') {
-            setMenuMovil(false);
+        if (e.key === 'Escape' && activo !== null) {
+            cerrarSheets();
         }
     });
-
-    sincronizarToggleDesktop();
 });

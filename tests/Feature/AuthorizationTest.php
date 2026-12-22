@@ -610,7 +610,9 @@ class AuthorizationTest extends TestCase
         $htmlTecnico = view('layouts.app')->render();
         $this->assertStringContainsString('id="app-sidebar"', $htmlTecnico);
         $this->assertStringContainsString('id="btn-toggle-sidebar"', $htmlTecnico);
-        $this->assertStringContainsString('id="btn-abrir-sidebar"', $htmlTecnico);
+        $this->assertStringContainsString('id="mobile-bottom-nav"', $htmlTecnico);
+        $this->assertStringContainsString('Cambiar de Módulo', $htmlTecnico);
+        $this->assertStringContainsString('Funciones — Tickets IT', $htmlTecnico);
         $this->assertStringContainsString('Módulos', $htmlTecnico);
         $this->assertStringContainsString('Funciones', $htmlTecnico);
         $this->assertStringContainsString('Tickets IT', $htmlTecnico);

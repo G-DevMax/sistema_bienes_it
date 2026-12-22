@@ -38,7 +38,7 @@ class AppServiceProvider extends ServiceProvider
 
         $this->registrarPermisos();
 
-        View::composer('layouts.nav-links', static function (\Illuminate\View\View $view): void {
+        View::composer(['layouts.nav-links', 'layouts.mobile-nav'], static function (\Illuminate\View\View $view): void {
             $badge = null;
 
             if (Auth::check() && Auth::user()->can('tickets.gestionar')) {
