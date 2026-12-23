@@ -233,11 +233,11 @@ class MovimientosController extends Controller
 
     public function exportarPlanilla(movimientos $movimiento, PlanillaMovimientoService $planilla): RedirectResponse|StreamedResponse
     {
-        if ($movimiento->estaAnuladoLote()) {
+        $movimientos = $movimiento->movimientosLote();
+
+        if ($movimientos->every(fn (movimientos $m): bool => $m->estaAnulado())) {
             return redirect()->route('movimientos.show', $movimiento)->with('error', 'No se puede imprimir la planilla de un movimiento anulado.');
         }
-
-        $movimientos = $movimiento->movimientosLote();
 
         return $this->descargarXlsx($planilla->generar($movimientos), $planilla->nombreArchivo($movimientos));
     }

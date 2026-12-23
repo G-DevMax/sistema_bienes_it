@@ -3,6 +3,7 @@
 namespace App\Services\Bienes;
 
 use App\Models\Bienes\movimientos;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -11,6 +12,8 @@ use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Borders;
+use PhpOffice\PhpSpreadsheet\Style\Font;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 /**
  * Genera la planilla FC 11 "Movimiento Interno de Bienes de Uso" a partir
@@ -55,6 +58,7 @@ class PlanillaMovimientoService
     {
         $movimientoPrincipal = $movimientos->first();
         $movimientoPrincipal->loadMissing(['funcionario.dependencia', 'origen.funcionario.dependencia', 'hijos']);
+        EloquentCollection::make($movimientos->all())->loadMissing(['item']);
 
         $reader = IOFactory::createReader('Xls');
         $reader->setLoadSheetsOnly(self::HOJA_PLANTILLA);
@@ -73,17 +77,21 @@ class PlanillaMovimientoService
         $hoja->setCellValueExplicit('B12', $remitente, DataType::TYPE_STRING);
         $hoja->setCellValueExplicit('G12', $destinataria, DataType::TYPE_STRING);
 
-        // limpia el detalle de ejemplo
+        // limpia el detalle de ejemplo y normaliza estilos heredados de la plantilla
         for ($fila = self::FILA_INICIO; $fila <= self::FILA_FIN; $fila++) {
             foreach (['B', 'C', 'D', 'K', 'L', 'M', 'N'] as $col) {
                 $hoja->setCellValue($col.$fila, null);
             }
+            $hoja->getRowDimension($fila)->setRowHeight(15);
         }
+        $this->normalizarEstilosDetalle($hoja);
 
         $fila = self::FILA_INICIO;
 
         foreach ($movimientos as $movimiento) {
-            $movimiento->loadMissing(['item']);
+            if ($fila > self::FILA_FIN) {
+                break;
+            }
             $item = $movimiento->item;
 
             // detalle del bien movido
@@ -112,6 +120,9 @@ class PlanillaMovimientoService
                 break;
             }
             $hoja->setCellValueExplicit('D'.$fila, $nota, DataType::TYPE_STRING);
+            $hoja->getStyle('D'.$fila)->getFont()
+                ->setBold(true)
+                ->setUnderline(Font::UNDERLINE_SINGLE);
             $fila++;
         }
 
@@ -145,6 +156,35 @@ class PlanillaMovimientoService
         $spreadsheet->setActiveSheetIndex(0);
 
         return $spreadsheet;
+    }
+
+    private function normalizarEstilosDetalle(Worksheet $hoja): void
+    {
+        $inicio = self::FILA_INICIO;
+        $fin = self::FILA_FIN;
+
+        $hoja->getStyle("B{$inicio}:N{$fin}")->applyFromArray([
+            'font' => [
+                'name' => 'Arial',
+                'size' => 10,
+                'bold' => false,
+                'underline' => Font::UNDERLINE_NONE,
+            ],
+            'alignment' => [
+                'horizontal' => Alignment::HORIZONTAL_CENTER,
+                'vertical' => Alignment::VERTICAL_CENTER,
+            ],
+        ]);
+
+        $hoja->getStyle("B{$inicio}:B{$fin}")->getAlignment()->setWrapText(true);
+
+        $hoja->getStyle("D{$inicio}:J{$fin}")->applyFromArray([
+            'font' => ['size' => 12],
+            'alignment' => [
+                'horizontal' => Alignment::HORIZONTAL_LEFT,
+                'wrapText' => false,
+            ],
+        ]);
     }
 
     // [remitente, destinataria] segun el sentido del movimiento
