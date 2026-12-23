@@ -198,7 +198,7 @@ class UsuariosController extends Controller
         $reglas = [
             'name' => 'required|string|max:120',
             'email' => 'required|email|max:150|unique:users,email'.($ignoreId ? ','.$ignoreId : ''),
-            'password' => ($esCreacion ? 'required' : 'nullable').'|string|min:4',
+            'password' => ($esCreacion ? 'required' : 'nullable|required_with:password_confirmation').'|string|min:4|confirmed',
         ];
 
         if ($validarRolYEstado) {
@@ -215,7 +215,9 @@ class UsuariosController extends Controller
             'email.email' => 'Debe ingresar un formato de correo electrónico válido.',
             'email.unique' => 'Este correo electrónico ya se encuentra registrado.',
             'password.required' => 'La contraseña es obligatoria.',
+            'password.required_with' => 'Debe ingresar la nueva contraseña para confirmarla.',
             'password.min' => 'La contraseña debe tener al menos :min caracteres.',
+            'password.confirmed' => 'La confirmación de la contraseña no coincide.',
             'rol_id.required' => 'Debe seleccionar un rol para el usuario.',
             'rol_id.exists' => 'El rol seleccionado no es válido.',
             'estado_user.required' => 'Debe definir el estado del usuario.',

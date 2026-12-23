@@ -10,6 +10,7 @@ use App\Models\funcionarios;
 use App\Models\rol;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
@@ -304,10 +305,18 @@ class CatalogosCrudTest extends TestCase
         $correo = 'nuevo_usuario_'.uniqid().'@example.com';
 
         $this->actingAs($admin)
+            ->get(route('usuarios.create'))
+            ->assertOk()
+            ->assertSee('name="password_confirmation"', false)
+            ->assertSee('Generar Contraseña')
+            ->assertSee('aria-label="Mostrar u ocultar contraseñas"', false);
+
+        $this->actingAs($admin)
             ->post(route('usuarios.store'), [
                 'name' => 'maria lopez qa',
                 'email' => strtoupper($correo),
                 'password' => 'clave1234',
+                'password_confirmation' => 'clave1234',
                 'rol_id' => rol::DIRECTOR,
             ])
             ->assertRedirect(route('usuarios.index'))
@@ -325,6 +334,7 @@ class CatalogosCrudTest extends TestCase
                 'name' => 'Otro Usuario',
                 'email' => $correo,
                 'password' => 'clave1234',
+                'password_confirmation' => 'clave1234',
                 'rol_id' => rol::DIRECTOR,
             ])
             ->assertRedirect(route('usuarios.index'))
@@ -333,8 +343,94 @@ class CatalogosCrudTest extends TestCase
         $this->actingAs($admin)
             ->get(route('usuarios.edit', $usuario))
             ->assertOk()
-            ->assertSee($usuario->name);
+            ->assertSee($usuario->name)
+            ->assertSee('name="password_confirmation"', false)
+            ->assertSee('Generar Contraseña')
+            ->assertSee('aria-label="Mostrar u ocultar contraseñas"', false);
 
         $this->actingAs($admin)->get(route('usuarios.edit', 99999999))->assertNotFound();
+    }
+
+    public function test_usuarios_requiere_confirmacion_de_contrasena_al_crear_y_cambiar(): void
+    {
+        $admin = $this->crearAdmin();
+        $correoRechazado = 'sin_confirmacion_'.uniqid().'@example.com';
+
+        $this->actingAs($admin)
+            ->post(route('usuarios.store'), [
+                'name' => 'Usuario Sin Confirmar',
+                'email' => $correoRechazado,
+                'password' => 'clave1234',
+                'password_confirmation' => 'otra1234',
+                'rol_id' => rol::DIRECTOR,
+            ])
+            ->assertRedirect(route('usuarios.index'))
+            ->assertSessionHas('error', 'La confirmación de la contraseña no coincide.');
+
+        $this->assertDatabaseMissing('users', ['email' => $correoRechazado]);
+
+        $usuario = User::withoutEvents(fn (): User => User::factory()->create([
+            'password' => 'inicial123',
+            'rol_id' => rol::DIRECTOR,
+            'estado_user' => 1,
+        ]));
+
+        // Confirmación distinta al actualizar contraseña es rechazada
+        $this->actingAs($admin)
+            ->put(route('usuarios.update', $usuario), [
+                'name' => $usuario->name,
+                'email' => $usuario->email,
+                'password' => 'nueva1234',
+                'password_confirmation' => 'distinta1234',
+                'rol_id' => $usuario->rol_id,
+                'estado_user' => 1,
+            ])
+            ->assertRedirect(route('usuarios.index'))
+            ->assertSessionHas('error', 'La confirmación de la contraseña no coincide.');
+
+        $this->assertTrue(Hash::check('inicial123', $usuario->fresh()->password));
+
+        // Confirmación sin contraseña nueva también es rechazada
+        $this->actingAs($admin)
+            ->put(route('usuarios.update', $usuario), [
+                'name' => $usuario->name,
+                'email' => $usuario->email,
+                'password' => '',
+                'password_confirmation' => 'nueva1234',
+                'rol_id' => $usuario->rol_id,
+                'estado_user' => 1,
+            ])
+            ->assertRedirect(route('usuarios.index'))
+            ->assertSessionHas('error', 'Debe ingresar la nueva contraseña para confirmarla.');
+
+        // Sin contraseña ni confirmación: conserva la actual
+        $this->actingAs($admin)
+            ->put(route('usuarios.update', $usuario), [
+                'name' => 'Nombre Editado',
+                'email' => $usuario->email,
+                'password' => '',
+                'password_confirmation' => '',
+                'rol_id' => $usuario->rol_id,
+                'estado_user' => 1,
+            ])
+            ->assertRedirect(route('usuarios.index'))
+            ->assertSessionHas('success', 'Usuario actualizado exitosamente.');
+
+        $this->assertTrue(Hash::check('inicial123', $usuario->fresh()->password));
+
+        // Con contraseña y confirmación coincidentes: actualiza la contraseña
+        $this->actingAs($admin)
+            ->put(route('usuarios.update', $usuario), [
+                'name' => 'Nombre Editado',
+                'email' => $usuario->email,
+                'password' => 'nueva1234',
+                'password_confirmation' => 'nueva1234',
+                'rol_id' => $usuario->rol_id,
+                'estado_user' => 1,
+            ])
+            ->assertRedirect(route('usuarios.index'))
+            ->assertSessionHas('success', 'Usuario actualizado exitosamente.');
+
+        $this->assertTrue(Hash::check('nueva1234', $usuario->fresh()->password));
     }
 }

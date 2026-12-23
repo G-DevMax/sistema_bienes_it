@@ -120,6 +120,7 @@ class AuthControllerTest extends TestCase
                 'name' => $target->name,
                 'email' => $target->email,
                 'password' => 'nuevaClave123',
+                'password_confirmation' => 'nuevaClave123',
                 'rol_id' => rol::DIRECTOR,
                 'estado_user' => 1,
             ])
@@ -172,6 +173,7 @@ class AuthControllerTest extends TestCase
             'name' => $admin->name,
             'email' => $admin->email,
             'password' => 'nuevaClaveAdmin123',
+            'password_confirmation' => 'nuevaClaveAdmin123',
         ])->assertRedirect(route('usuarios.index'))
             ->assertSessionHas('success');
 

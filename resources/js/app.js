@@ -817,3 +817,82 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 });
+
+// Validación nativa de confirmación y generación de contraseña en formularios de usuario
+document.addEventListener('DOMContentLoaded', () => {
+    const password = document.getElementById('password');
+    const confirmation = document.getElementById('password_confirmation');
+    if (!password || !confirmation) {
+        return;
+    }
+
+    const syncValidity = () => {
+        const mismatch = password.value !== confirmation.value && (confirmation.value !== '' || !confirmation.required);
+        confirmation.setCustomValidity(mismatch ? 'Las contraseñas no coinciden.' : '');
+    };
+
+    const preview = document.getElementById('generated-password-preview');
+    const previewText = preview?.querySelector('[data-generated-password-text]');
+    const generateBtn = document.querySelector('[data-generate-password]');
+    const hidePreview = () => {
+        if (preview && !preview.classList.contains('hidden')) {
+            preview.classList.add('hidden');
+            preview.classList.remove('inline-flex');
+        }
+    };
+
+    password.addEventListener('input', () => {
+        syncValidity();
+        hidePreview();
+    });
+    confirmation.addEventListener('input', () => {
+        syncValidity();
+        hidePreview();
+    });
+    syncValidity();
+
+    if (generateBtn) {
+        const upper = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+        const lower = 'abcdefghijklmnopqrstuvwxyz';
+        const digits = '0123456789';
+        const all = upper + lower + digits;
+
+        const randomInt = (max) => {
+            const limit = Math.floor(0x100000000 / max) * max;
+            const buf = new Uint32Array(1);
+            do {
+                window.crypto.getRandomValues(buf);
+            } while (buf[0] >= limit);
+            return buf[0] % max;
+        };
+
+        generateBtn.addEventListener('click', () => {
+            const length = 6 + randomInt(5); // 6 a 10 caracteres
+            const chars = [
+                upper[randomInt(upper.length)],
+                lower[randomInt(lower.length)],
+                digits[randomInt(digits.length)],
+            ];
+
+            while (chars.length < length) {
+                chars.push(all[randomInt(all.length)]);
+            }
+
+            for (let i = chars.length - 1; i > 0; i--) {
+                const j = randomInt(i + 1);
+                [chars[i], chars[j]] = [chars[j], chars[i]];
+            }
+
+            const generated = chars.join('');
+            password.value = generated;
+            confirmation.value = generated;
+            syncValidity();
+
+            if (preview && previewText) {
+                previewText.textContent = generated;
+                preview.classList.remove('hidden');
+                preview.classList.add('inline-flex');
+            }
+        });
+    }
+});
