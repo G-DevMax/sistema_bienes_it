@@ -82,22 +82,46 @@
                     <tbody class="divide-y divide-white/5 text-white/90">
                         @forelse ($movimientos as $movimiento)
                             @php
-                                $anulado = $movimiento->estaAnulado();
-                                $pendiente = $movimiento->cantidadPendiente();
+                                $esLote = $movimiento->esLote();
+                                $itemsLote = $movimiento->movimientosLote();
+                                $anulado = $movimiento->estaAnuladoLote();
+                                $pendiente = $movimiento->cantidadPendienteLote();
+                                $cantidadTotal = $movimiento->cantidadTotalLote();
+                                $vencido = $movimiento->estaVencidoLote();
                             @endphp
                             <tr class="hover:bg-white/5 transition-colors group {{ $anulado ? 'opacity-50' : '' }}">
-                                <td class="px-6 py-4 font-medium text-white/50">
+                                <td class="px-6 py-4 font-medium text-white/50 whitespace-nowrap">
                                     #{{ $movimiento->id }}
+                                    @if ($esLote)
+                                        <span
+                                            class="mt-1 inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
+                                            Lote · {{ $itemsLote->count() }} ítems
+                                        </span>
+                                    @endif
                                     @if ($movimiento->movimiento_origen_id)
-                                        <span class="block text-xs text-white/40">de
-                                            #{{ $movimiento->movimiento_origen_id }}</span>
+                                        <span class="block text-xs text-white/40 mt-0.5">
+                                            {{ $esLote ? 'de lote' : 'de' }} #{{ $movimiento->movimiento_origen_id }}
+                                        </span>
                                     @endif
                                 </td>
                                 <td class="px-6 py-4">
-                                    <span
-                                        class="{{ $anulado ? 'line-through' : '' }}">{{ $movimiento->item->descripcion ?? 'Desconocido' }}</span>
-                                    <span
-                                        class="block text-xs text-white/50 font-mono">{{ $movimiento->item?->codigoMostrar() }}</span>
+                                    @if ($esLote)
+                                        <ul class="space-y-1">
+                                            @foreach ($itemsLote as $itemMov)
+                                                <li class="leading-snug">
+                                                    <span class="{{ $itemMov->estaAnulado() ? 'line-through' : '' }}">
+                                                        <span class="text-white/55 font-mono text-xs mr-1">{{ $itemMov->cantidad }}×</span>{{ $itemMov->item->descripcion ?? 'Desconocido' }}
+                                                    </span>
+                                                    <span class="block text-xs text-white/45 font-mono">{{ $itemMov->item?->codigoMostrar() }}</span>
+                                                </li>
+                                            @endforeach
+                                        </ul>
+                                    @else
+                                        <span
+                                            class="{{ $anulado ? 'line-through' : '' }}">{{ $movimiento->item->descripcion ?? 'Desconocido' }}</span>
+                                        <span
+                                            class="block text-xs text-white/50 font-mono">{{ $movimiento->item?->codigoMostrar() }}</span>
+                                    @endif
                                 </td>
                                 <td class="px-6 py-4">{{ $movimiento->funcionario->nombre ?? '— Informática —' }}</td>
                                 <td class="px-6 py-4">
@@ -106,7 +130,7 @@
                                         {{ $movimiento->etiquetaTipo() }}
                                     </span>
                                 </td>
-                                <td class="px-6 py-4 font-semibold">{{ $movimiento->cantidad }}</td>
+                                <td class="px-6 py-4 font-semibold">{{ $cantidadTotal }}</td>
                                 <td class="px-6 py-4 whitespace-nowrap">
                                     {{ $movimiento->fecha_movimiento->format('d/m/Y H:i') }}
                                     @if ($movimiento->fecha_devolucion_prevista)
@@ -125,7 +149,7 @@
                                         @elseif ($movimiento->tipo_movimiento === \App\Models\Bienes\movimientos::TRANSFERENCIA)
                                             <span
                                                 class="px-2 py-0.5 rounded-md text-xs bg-purple-500/20 text-purple-300 border border-purple-500/30">Transferido</span>
-                                        @elseif ($movimiento->estaVencido())
+                                        @elseif ($vencido)
                                             <span
                                                 class="px-2 py-0.5 rounded-md text-xs bg-[#D61C4E]/20 text-[#ff5c86] border border-[#D61C4E]/40 animate-pulse">Vencido
                                                 · {{ $pendiente }} pend.</span>
@@ -143,8 +167,8 @@
                                         @can('bienes.crear')
                                             @if (!$anulado && $pendiente > 0)
                                                 <a href="{{ route('movimientos.show', $movimiento->id) }}#devolucion"
-                                                    class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-blue-600/20 text-[#1CD6CE] border border-[#1CD6CE]/30 hover:bg-blue-600/25 transition-colors">
-                                                    Devolver
+                                                    class="whitespace-nowrap px-3 py-1.5 text-xs font-semibold rounded-lg bg-blue-600/20 text-[#1CD6CE] border border-[#1CD6CE]/30 hover:bg-blue-600/25 transition-colors">
+                                                    {{ $esLote ? 'Devolver lote' : 'Devolver' }}
                                                 </a>
                                             @endif
                                         @endcan
@@ -177,8 +201,12 @@
             <div class="md:hidden space-y-3">
                 @forelse ($movimientos as $movimiento)
                     @php
-                        $anulado = $movimiento->estaAnulado();
-                        $pendiente = $movimiento->cantidadPendiente();
+                        $esLote = $movimiento->esLote();
+                        $itemsLote = $movimiento->movimientosLote();
+                        $anulado = $movimiento->estaAnuladoLote();
+                        $pendiente = $movimiento->cantidadPendienteLote();
+                        $cantidadTotal = $movimiento->cantidadTotalLote();
+                        $vencido = $movimiento->estaVencidoLote();
                     @endphp
                     <article
                         class="bg-slate-900/70 border border-white/10 rounded-2xl p-4 shadow-xl space-y-3 {{ $anulado ? 'opacity-60' : '' }}">
@@ -187,9 +215,15 @@
                                 <span class="text-xs font-mono text-white/50">
                                     #{{ $movimiento->id }}
                                     @if ($movimiento->movimiento_origen_id)
-                                        · de #{{ $movimiento->movimiento_origen_id }}
+                                        · {{ $esLote ? 'de lote' : 'de' }} #{{ $movimiento->movimiento_origen_id }}
                                     @endif
                                 </span>
+                                @if ($esLote)
+                                    <span
+                                        class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
+                                        Lote · {{ $itemsLote->count() }} ítems
+                                    </span>
+                                @endif
                                 <span
                                     class="px-2.5 py-0.5 rounded-full text-[11px] font-medium border {{ $badgesTipo[$movimiento->tipo_movimiento] ?? 'bg-white/10 border-white/20' }}">
                                     {{ $movimiento->etiquetaTipo() }}
@@ -206,7 +240,7 @@
                                 @elseif ($movimiento->tipo_movimiento === \App\Models\Bienes\movimientos::TRANSFERENCIA)
                                     <span
                                         class="px-2 py-0.5 rounded-md text-[11px] bg-purple-500/20 text-purple-300 border border-purple-500/30">Transferido</span>
-                                @elseif ($movimiento->estaVencido())
+                                @elseif ($vencido)
                                     <span
                                         class="px-2 py-0.5 rounded-md text-[11px] bg-[#D61C4E]/20 text-[#ff5c86] border border-[#D61C4E]/40">Vencido
                                         · {{ $pendiente }} pend.</span>
@@ -221,12 +255,27 @@
                         </div>
 
                         <div>
-                            <h2 class="text-base font-bold text-white break-words {{ $anulado ? 'line-through' : '' }}">
-                                {{ $movimiento->item->descripcion ?? 'Desconocido' }}
-                            </h2>
-                            @if ($movimiento->item?->codigoMostrar())
-                                <p class="text-xs font-mono text-white/50 mt-0.5">{{ $movimiento->item->codigoMostrar() }}
-                                </p>
+                            @if ($esLote)
+                                <ul class="space-y-1.5">
+                                    @foreach ($itemsLote as $itemMov)
+                                        <li>
+                                            <p class="text-sm font-bold text-white break-words {{ $itemMov->estaAnulado() ? 'line-through' : '' }}">
+                                                <span class="text-white/55 font-mono text-xs mr-1">{{ $itemMov->cantidad }}×</span>{{ $itemMov->item->descripcion ?? 'Desconocido' }}
+                                            </p>
+                                            @if ($itemMov->item?->codigoMostrar())
+                                                <p class="text-xs font-mono text-white/50">{{ $itemMov->item->codigoMostrar() }}</p>
+                                            @endif
+                                        </li>
+                                    @endforeach
+                                </ul>
+                            @else
+                                <h2 class="text-base font-bold text-white break-words {{ $anulado ? 'line-through' : '' }}">
+                                    {{ $movimiento->item->descripcion ?? 'Desconocido' }}
+                                </h2>
+                                @if ($movimiento->item?->codigoMostrar())
+                                    <p class="text-xs font-mono text-white/50 mt-0.5">{{ $movimiento->item->codigoMostrar() }}
+                                    </p>
+                                @endif
                             @endif
                         </div>
 
@@ -237,7 +286,7 @@
                             </div>
                             <div>
                                 <span class="text-white/45">Cantidad:</span>
-                                <span class="text-white font-semibold">{{ $movimiento->cantidad }}</span>
+                                <span class="text-white font-semibold">{{ $cantidadTotal }}</span>
                             </div>
                             <div class="text-right">
                                 <span class="text-white/75">{{ $movimiento->fecha_movimiento->format('d/m/Y H:i') }}</span>
@@ -254,7 +303,7 @@
                                 @if (!$anulado && $pendiente > 0)
                                     <a href="{{ route('movimientos.show', $movimiento->id) }}#devolucion"
                                         class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-blue-600/20 text-[#1CD6CE] border border-[#1CD6CE]/30 hover:bg-blue-600/30 transition-colors">
-                                        Devolver
+                                        {{ $esLote ? 'Devolver lote' : 'Devolver' }}
                                     </a>
                                 @endif
                             @endcan

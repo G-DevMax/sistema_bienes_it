@@ -282,4 +282,136 @@ class BienesOperacionesTest extends TestCase
             ->assertRedirect(route('movimientos.show', $prestamoAnulable))
             ->assertSessionHas('error', 'No se puede imprimir la planilla de un movimiento anulado.');
     }
+
+    public function test_lote_de_movimientos_se_lista_agrupado_y_solo_permite_devolucion_y_anulacion_completa(): void
+    {
+        $admin = $this->crearAdmin();
+        $categoria = $this->crearCategoria();
+        $funcionario = $this->crearFuncionario();
+        $sufijo = uniqid();
+
+        $itemSerial = items::withoutEvents(fn (): items => items::create([
+            'categoria_id' => $categoria->id,
+            'descripcion' => 'Notebook Lote '.$sufijo,
+            'codigo_patrimonial' => 'LOT-'.$sufijo,
+            'stock_total' => 1,
+            'stock_disponible' => 1,
+            'estado_id' => estados::DISPONIBLE,
+        ]));
+
+        $itemGenerico = items::withoutEvents(fn (): items => items::create([
+            'categoria_id' => $categoria->id,
+            'descripcion' => 'Cable Lote '.$sufijo,
+            'stock_total' => 5,
+            'stock_disponible' => 5,
+            'estado_id' => estados::NO_APLICA,
+        ]));
+
+        $this->actingAs($admin)
+            ->post(route('movimientos.store'), [
+                'tipo_movimiento' => movimientos::PRESTAMO,
+                'item_id' => [$itemSerial->id, $itemGenerico->id],
+                'cantidad' => [1, 3],
+                'funcionario_id' => $funcionario->id,
+                'fecha_movimiento' => '2026-04-15',
+                'fecha_devolucion_prevista' => '2026-04-25',
+                'observaciones' => 'Préstamo en lote QA',
+            ])
+            ->assertSessionHas('success', 'Movimiento(s) registrado(s) correctamente.');
+
+        $prestamos = movimientos::whereIn('item_id', [$itemSerial->id, $itemGenerico->id])
+            ->where('tipo_movimiento', movimientos::PRESTAMO)
+            ->orderBy('id')
+            ->get();
+
+        $this->assertCount(2, $prestamos);
+        $this->assertNotNull($prestamos[0]->lote_id);
+        $this->assertSame($prestamos[0]->lote_id, $prestamos[1]->lote_id);
+        $this->assertSame(0, $itemSerial->fresh()->stock_disponible);
+        $this->assertSame(estados::PRESTADO, $itemSerial->fresh()->estado_id);
+        $this->assertSame(2, $itemGenerico->fresh()->stock_disponible);
+
+        $this->actingAs($admin)
+            ->get(route('movimientos.index', ['search' => $sufijo]))
+            ->assertOk()
+            ->assertSee('Lote · 2 ítems')
+            ->assertSee('Devolver lote')
+            ->assertSee($itemSerial->descripcion)
+            ->assertSee($itemGenerico->descripcion);
+
+        $this->actingAs($admin)
+            ->get(route('movimientos.show', $prestamos[0]))
+            ->assertOk()
+            ->assertSee('Lote · 2 ítems')
+            ->assertSee('Confirmar Devolución del Lote')
+            ->assertSee('Anular Lote')
+            ->assertSee($itemSerial->descripcion)
+            ->assertSee($itemGenerico->descripcion);
+
+        // Enviar cantidad parcial en lote igual devuelve el 100% pendiente de todos los ítems
+        $this->actingAs($admin)
+            ->post(route('movimientos.devolver', $prestamos[0]->id), [
+                'cantidad' => 1,
+                'fecha_movimiento' => '2026-04-16',
+                'observaciones' => 'Devolución grupal QA',
+            ])
+            ->assertRedirect(route('movimientos.show', $prestamos[0]->id))
+            ->assertSessionHas('success', 'Devolución del lote registrada; el stock fue actualizado.');
+
+        $this->assertSame(0, $prestamos[0]->fresh()->cantidadPendiente());
+        $this->assertSame(0, $prestamos[1]->fresh()->cantidadPendiente());
+        $this->assertSame(1, $itemSerial->fresh()->stock_disponible);
+        $this->assertSame(estados::DISPONIBLE, $itemSerial->fresh()->estado_id);
+        $this->assertSame(5, $itemGenerico->fresh()->stock_disponible);
+
+        $devoluciones = movimientos::whereIn('movimiento_origen_id', $prestamos->pluck('id'))
+            ->where('tipo_movimiento', movimientos::DEVOLUCION)
+            ->orderBy('id')
+            ->get();
+
+        $this->assertCount(2, $devoluciones);
+        $this->assertNotNull($devoluciones[0]->lote_id);
+        $this->assertSame($devoluciones[0]->lote_id, $devoluciones[1]->lote_id);
+
+        // No permite anular el lote de préstamo mientras existan devoluciones activas
+        $this->actingAs($admin)
+            ->post(route('movimientos.anular', $prestamos[0]->id), [
+                'motivo_anulacion' => 'Intento inválido QA',
+            ])
+            ->assertRedirect(route('movimientos.show', $prestamos[0]->id))
+            ->assertSessionHas('error');
+
+        $this->assertFalse($prestamos[0]->fresh()->estaAnulado());
+        $this->assertFalse($prestamos[1]->fresh()->estaAnulado());
+        $this->assertSame(1, $itemSerial->fresh()->stock_disponible);
+        $this->assertSame(5, $itemGenerico->fresh()->stock_disponible);
+
+        // Anular una devolución del lote anula ambas devoluciones
+        $this->actingAs($admin)
+            ->post(route('movimientos.anular', $devoluciones[0]->id), [
+                'motivo_anulacion' => 'Devolución cargada por error QA',
+            ])
+            ->assertRedirect(route('movimientos.show', $devoluciones[0]->id))
+            ->assertSessionHas('success', 'Lote de movimientos anulado y stock revertido.');
+
+        $this->assertTrue($devoluciones[0]->fresh()->estaAnulado());
+        $this->assertTrue($devoluciones[1]->fresh()->estaAnulado());
+        $this->assertSame(0, $itemSerial->fresh()->stock_disponible);
+        $this->assertSame(estados::PRESTADO, $itemSerial->fresh()->estado_id);
+        $this->assertSame(2, $itemGenerico->fresh()->stock_disponible);
+
+        // Anular el lote desde el segundo movimiento anula todo el lote y revierte el stock
+        $this->actingAs($admin)
+            ->post(route('movimientos.anular', $prestamos[1]->id), [
+                'motivo_anulacion' => 'Préstamo en lote erróneo QA',
+            ])
+            ->assertRedirect(route('movimientos.show', $prestamos[1]->id))
+            ->assertSessionHas('success', 'Lote de movimientos anulado y stock revertido.');
+
+        $this->assertTrue($prestamos[0]->fresh()->estaAnulado());
+        $this->assertTrue($prestamos[1]->fresh()->estaAnulado());
+        $this->assertSame(1, $itemSerial->fresh()->stock_disponible);
+        $this->assertSame(estados::DISPONIBLE, $itemSerial->fresh()->estado_id);
+        $this->assertSame(5, $itemGenerico->fresh()->stock_disponible);
+    }
 }

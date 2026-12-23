@@ -5,12 +5,15 @@ namespace App\Models\Bienes;
 use App\Models\funcionarios;
 use App\Models\User;
 use App\Traits\BuscadorUniversal;
+use App\Traits\LogsHistory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
 class movimientos extends Model
 {
-    use \App\Traits\LogsHistory, BuscadorUniversal, HasFactory;
+    use BuscadorUniversal, HasFactory, LogsHistory;
 
     // tipos de movimiento
     public const INGRESO = 'ingreso';
@@ -107,6 +110,14 @@ class movimientos extends Model
         return $this->hasMany(movimientos::class, 'movimiento_origen_id');
     }
 
+    // movimientos que comparten el mismo lote_id (cuando se registran varios items juntos)
+    public function lote(): HasMany
+    {
+        return $this->hasMany(self::class, 'lote_id', 'lote_id')
+            ->whereNotNull('lote_id')
+            ->orderBy('id');
+    }
+
     public function scopeActivos($query)
     {
         return $query->whereNull('anulado_at');
@@ -138,11 +149,66 @@ class movimientos extends Model
         }
 
         // usa el valor precargado con withSum si existe, para evitar consultas extra
-        $resuelto = array_key_exists('hijos_activos_sum_cantidad', $this->attributes)
-            ? $this->attributes['hijos_activos_sum_cantidad']
-            : $this->hijos()->activos()->sum('cantidad');
+        if (array_key_exists('hijos_activos', $this->attributes)) {
+            $resuelto = $this->attributes['hijos_activos'];
+        } elseif (array_key_exists('hijos_activos_sum_cantidad', $this->attributes)) {
+            $resuelto = $this->attributes['hijos_activos_sum_cantidad'];
+        } else {
+            $resuelto = $this->hijos()->activos()->sum('cantidad');
+        }
 
         return max(0, $this->cantidad - (int) $resuelto);
+    }
+
+    /**
+     * @return Collection<int, self>
+     */
+    public function movimientosLote(): Collection
+    {
+        if (! $this->lote_id) {
+            return collect([$this]);
+        }
+
+        $filas = $this->relationLoaded('lote') ? $this->lote : $this->lote()->get();
+
+        return $filas->isNotEmpty() ? $filas : collect([$this]);
+    }
+
+    public function esLote(): bool
+    {
+        if (! $this->lote_id) {
+            return false;
+        }
+
+        if (array_key_exists('lote_count', $this->attributes)) {
+            return (int) $this->attributes['lote_count'] > 1;
+        }
+
+        return $this->movimientosLote()->count() > 1;
+    }
+
+    public function cantidadTotalLote(): int
+    {
+        return (int) $this->movimientosLote()->sum('cantidad');
+    }
+
+    public function cantidadPendienteLote(): int
+    {
+        return (int) $this->movimientosLote()->sum(fn (self $m): int => $m->cantidadPendiente());
+    }
+
+    public function estaAnuladoLote(): bool
+    {
+        return $this->movimientosLote()->every(fn (self $m): bool => $m->estaAnulado());
+    }
+
+    public function estaVencidoLote(): bool
+    {
+        return $this->tipo_movimiento === self::PRESTAMO
+            && $this->fecha_devolucion_prevista !== null
+            && $this->fecha_devolucion_prevista->isPast()
+            && ! $this->fecha_devolucion_prevista->isToday()
+            && $this->cantidadPendienteLote() > 0;
     }
 
     public function estaVencido(): bool

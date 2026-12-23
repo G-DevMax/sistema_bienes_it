@@ -5,8 +5,10 @@ namespace App\Services\Bienes;
 use App\Models\Bienes\estados;
 use App\Models\Bienes\items;
 use App\Models\Bienes\movimientos;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -96,6 +98,7 @@ class MovimientoService
             $item->save();
 
             return movimientos::create([
+                'lote_id' => $datos['lote_id'] ?? null,
                 'item_id' => $item->id,
                 'funcionario_id' => $datos['funcionario_id'],
                 'user_id' => $userId,
@@ -125,6 +128,7 @@ class MovimientoService
             $item->save();
 
             return movimientos::create([
+                'lote_id' => $datos['lote_id'] ?? null,
                 'item_id' => $item->id,
                 'user_id' => $userId,
                 'tipo_movimiento' => movimientos::BAJA,
@@ -137,29 +141,51 @@ class MovimientoService
     }
 
     /**
-     * Devolucion (total o parcial) de un prestamo/transferencia: vuelve al stock disponible.
+     * Devolucion de un prestamo/transferencia: si es individual permite parcial o total;
+     * si pertenece a un lote devuelve el 100% pendiente de todos los items del lote.
      */
     public function registrarDevolucion(int $origenId, array $datos, int $userId): movimientos
     {
         return DB::transaction(function () use ($origenId, $datos, $userId) {
-            [$origen, $item, $cantidad] = $this->prepararCierreDeEntrega($origenId, (int) $datos['cantidad']);
+            $origen = movimientos::lockForUpdate()->findOrFail($origenId);
+            $origenes = $origen->lote_id
+                ? movimientos::where('lote_id', $origen->lote_id)->orderBy('id')->lockForUpdate()->get()
+                : collect([$origen]);
 
-            $item->stock_disponible += $cantidad;
-            if ($item->esSerializado()) {
-                $item->estado_id = estados::DISPONIBLE;
+            if ($origenes->count() <= 1) {
+                [$origenValidado, $item, $cantidad] = $this->prepararCierreDeEntrega($origen->id, (int) ($datos['cantidad'] ?? 0));
+
+                return $this->aplicarDevolucion($origenValidado, $item, $cantidad, $datos, $userId);
             }
-            $item->save();
 
-            return movimientos::create([
-                'item_id' => $item->id,
-                'funcionario_id' => $origen->funcionario_id,
-                'user_id' => $userId,
-                'tipo_movimiento' => movimientos::DEVOLUCION,
-                'movimiento_origen_id' => $origen->id,
-                'fecha_movimiento' => $datos['fecha_movimiento'],
-                'cantidad' => $cantidad,
-                'observaciones' => $datos['observaciones'] ?? null,
-            ]);
+            foreach ($origenes as $movOrigen) {
+                if (! $movOrigen->esEntrega() || $movOrigen->estaAnulado()) {
+                    $this->error('cantidad', 'Solo se pueden cerrar préstamos o transferencias vigentes.');
+                }
+            }
+
+            $pendientes = $origenes
+                ->map(fn (movimientos $movOrigen): array => [$movOrigen, $movOrigen->cantidadPendiente()])
+                ->filter(fn (array $par): bool => $par[1] > 0)
+                ->values();
+
+            if ($pendientes->isEmpty()) {
+                $this->error('cantidad', 'Este lote ya fue devuelto en su totalidad.');
+            }
+
+            $loteDevolucionId = $pendientes->count() > 1 ? Str::uuid()->toString() : null;
+            $devolucionPrincipal = null;
+
+            foreach ($pendientes as [$movOrigen, $cantidad]) {
+                $item = items::lockForUpdate()->findOrFail($movOrigen->item_id);
+                $devolucion = $this->aplicarDevolucion($movOrigen, $item, $cantidad, $datos, $userId, $loteDevolucionId);
+
+                if ($devolucionPrincipal === null || $movOrigen->id === $origen->id) {
+                    $devolucionPrincipal = $devolucion;
+                }
+            }
+
+            return $devolucionPrincipal;
         });
     }
 
@@ -198,78 +224,36 @@ class MovimientoService
     }
 
     /**
-     * Anula un movimiento revirtiendo su efecto sobre el stock. Nunca se elimina.
+     * Anula un movimiento (o el lote completo al que pertenece) revirtiendo su efecto sobre el stock.
+     * Nunca se elimina.
      */
     public function anular(int $movimientoId, string $motivo, int $userId): movimientos
     {
         return DB::transaction(function () use ($movimientoId, $motivo, $userId) {
             $mov = movimientos::lockForUpdate()->findOrFail($movimientoId);
+            $movimientosLote = $mov->lote_id
+                ? movimientos::where('lote_id', $mov->lote_id)->orderBy('id')->lockForUpdate()->get()
+                : collect([$mov]);
 
-            if ($mov->estaAnulado()) {
-                $this->error('motivo_anulacion', 'El movimiento ya se encuentra anulado.');
+            $esLote = $movimientosLote->count() > 1;
+            $activos = $movimientosLote
+                ->reject(fn (movimientos $m): bool => $m->estaAnulado())
+                ->values();
+
+            if ($activos->isEmpty()) {
+                $this->error(
+                    'motivo_anulacion',
+                    $esLote ? 'El lote de movimientos ya se encuentra anulado.' : 'El movimiento ya se encuentra anulado.'
+                );
             }
 
-            $item = items::lockForUpdate()->findOrFail($mov->item_id);
-            $c = $mov->cantidad;
+            $ahora = now();
 
-            switch ($mov->tipo_movimiento) {
-                case movimientos::INGRESO:
-                    if ($item->esSerializado()) {
-                        $this->error('motivo_anulacion', 'No se puede anular el alta de un item serializado.');
-                    }
-                    if ($item->stock_disponible < $c) {
-                        $this->error('motivo_anulacion', "No hay {$c} unidades disponibles en Informática para revertir este ingreso.");
-                    }
-                    $item->stock_total -= $c;
-                    $item->stock_disponible -= $c;
-                    break;
-
-                case movimientos::PRESTAMO:
-                case movimientos::TRANSFERENCIA:
-                    if ($mov->hijos()->activos()->exists()) {
-                        $this->error('motivo_anulacion', 'Este movimiento tiene devoluciones o bajas registradas. Anulá esas primero.');
-                    }
-                    $item->stock_disponible += $c;
-                    if ($item->esSerializado()) {
-                        $item->estado_id = estados::DISPONIBLE;
-                    }
-                    break;
-
-                case movimientos::DEVOLUCION:
-                    if ($item->stock_disponible < $c) {
-                        $this->error('motivo_anulacion', 'Las unidades devueltas ya no están disponibles (fueron entregadas o dadas de baja nuevamente).');
-                    }
-                    $item->stock_disponible -= $c;
-                    if ($item->esSerializado()) {
-                        $item->estado_id = $this->estadoSegunEntrega($mov->origen);
-                    }
-                    break;
-
-                case movimientos::BAJA:
-                    $item->stock_total += $c;
-                    if ($mov->movimiento_origen_id) {
-                        // vuelve a quedar en manos del funcionario
-                        if ($item->esSerializado()) {
-                            $item->estado_id = $this->estadoSegunEntrega($mov->origen);
-                        }
-                    } else {
-                        $item->stock_disponible += $c;
-                        if ($item->esSerializado()) {
-                            $item->estado_id = estados::DISPONIBLE;
-                        }
-                    }
-                    break;
+            foreach ($activos as $objetivo) {
+                $this->revertirMovimiento($objetivo, $motivo, $userId, $ahora, $esLote);
             }
 
-            $item->save();
-
-            $mov->update([
-                'anulado_at' => now(),
-                'anulado_por' => $userId,
-                'motivo_anulacion' => $motivo,
-            ]);
-
-            return $mov;
+            return $activos->firstWhere('id', $mov->id) ?? $mov->fresh();
         });
     }
 
@@ -332,6 +316,7 @@ class MovimientoService
             if ($item->estado_id !== estados::DISPONIBLE || $item->stock_disponible < 1) {
                 $this->error('item_id', "El item {$item->codigo_patrimonial} no está disponible en Informática.");
             }
+
             return 1;
         }
 
@@ -354,7 +339,7 @@ class MovimientoService
     {
         $origen = movimientos::lockForUpdate()->findOrFail($origenId);
 
-        if (!$origen->esEntrega() || $origen->estaAnulado()) {
+        if (! $origen->esEntrega() || $origen->estaAnulado()) {
             $this->error('cantidad', 'Solo se pueden cerrar préstamos o transferencias vigentes.');
         }
 
@@ -372,6 +357,95 @@ class MovimientoService
         }
 
         return [$origen, $item, $cantidad];
+    }
+
+    private function aplicarDevolucion(movimientos $origen, items $item, int $cantidad, array $datos, int $userId, ?string $loteId = null): movimientos
+    {
+        $item->stock_disponible += $cantidad;
+        if ($item->esSerializado()) {
+            $item->estado_id = estados::DISPONIBLE;
+        }
+        $item->save();
+
+        return movimientos::create([
+            'lote_id' => $loteId,
+            'item_id' => $item->id,
+            'funcionario_id' => $origen->funcionario_id,
+            'user_id' => $userId,
+            'tipo_movimiento' => movimientos::DEVOLUCION,
+            'movimiento_origen_id' => $origen->id,
+            'fecha_movimiento' => $datos['fecha_movimiento'],
+            'cantidad' => $cantidad,
+            'observaciones' => $datos['observaciones'] ?? null,
+        ]);
+    }
+
+    private function revertirMovimiento(movimientos $mov, string $motivo, int $userId, Carbon $ahora, bool $esLote): void
+    {
+        $item = items::lockForUpdate()->findOrFail($mov->item_id);
+        $c = $mov->cantidad;
+
+        switch ($mov->tipo_movimiento) {
+            case movimientos::INGRESO:
+                if ($item->esSerializado()) {
+                    $this->error('motivo_anulacion', 'No se puede anular el alta de un item serializado.');
+                }
+                if ($item->stock_disponible < $c) {
+                    $this->error('motivo_anulacion', "No hay {$c} unidades disponibles en Informática para revertir este ingreso.");
+                }
+                $item->stock_total -= $c;
+                $item->stock_disponible -= $c;
+                break;
+
+            case movimientos::PRESTAMO:
+            case movimientos::TRANSFERENCIA:
+                if ($mov->hijos()->activos()->exists()) {
+                    $this->error(
+                        'motivo_anulacion',
+                        $esLote
+                            ? 'Este lote tiene devoluciones o bajas registradas. Anulá esas primero.'
+                            : 'Este movimiento tiene devoluciones o bajas registradas. Anulá esas primero.'
+                    );
+                }
+                $item->stock_disponible += $c;
+                if ($item->esSerializado()) {
+                    $item->estado_id = estados::DISPONIBLE;
+                }
+                break;
+
+            case movimientos::DEVOLUCION:
+                if ($item->stock_disponible < $c) {
+                    $this->error('motivo_anulacion', 'Las unidades devueltas ya no están disponibles (fueron entregadas o dadas de baja nuevamente).');
+                }
+                $item->stock_disponible -= $c;
+                if ($item->esSerializado()) {
+                    $item->estado_id = $this->estadoSegunEntrega($mov->origen);
+                }
+                break;
+
+            case movimientos::BAJA:
+                $item->stock_total += $c;
+                if ($mov->movimiento_origen_id) {
+                    // vuelve a quedar en manos del funcionario
+                    if ($item->esSerializado()) {
+                        $item->estado_id = $this->estadoSegunEntrega($mov->origen);
+                    }
+                } else {
+                    $item->stock_disponible += $c;
+                    if ($item->esSerializado()) {
+                        $item->estado_id = estados::DISPONIBLE;
+                    }
+                }
+                break;
+        }
+
+        $item->save();
+
+        $mov->update([
+            'anulado_at' => $ahora,
+            'anulado_por' => $userId,
+            'motivo_anulacion' => $motivo,
+        ]);
     }
 
     private function estadoSegunEntrega(?movimientos $origen): int

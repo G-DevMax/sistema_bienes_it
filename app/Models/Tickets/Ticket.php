@@ -264,6 +264,71 @@ class Ticket extends Model
     }
 
     /**
+     * Cuenta los tickets por estado; si se indica rango mensual, los abiertos filtran por fecha_creacion y los cerrados por fecha_cierre (o fecha_creacion si no tiene cierre).
+     *
+     * @return array{pendientes: int, asignados: int, cerrados: int}
+     */
+    public static function contarPorEstado(?string $inicioMes = null, ?string $finMes = null): array
+    {
+        $query = self::query()->selectRaw('estado, COUNT(*) as total');
+
+        if ($inicioMes !== null && $finMes !== null) {
+            $query->where(function ($q) use ($inicioMes, $finMes): void {
+                $q->where(function ($sub) use ($inicioMes, $finMes): void {
+                    $sub->whereIn('estado', [self::ESTADO_PENDIENTE, self::ESTADO_ASIGNADO])
+                        ->whereBetween('fecha_creacion', [$inicioMes, $finMes]);
+                })->orWhere(function ($sub) use ($inicioMes, $finMes): void {
+                    $sub->where('estado', self::ESTADO_CERRADO)
+                        ->where(function ($fecha) use ($inicioMes, $finMes): void {
+                            $fecha->where(function ($conCierre) use ($inicioMes, $finMes): void {
+                                $conCierre->whereNotNull('fecha_cierre')
+                                    ->whereBetween('fecha_cierre', [$inicioMes, $finMes]);
+                            })->orWhere(function ($sinCierre) use ($inicioMes, $finMes): void {
+                                $sinCierre->whereNull('fecha_cierre')
+                                    ->whereBetween('fecha_creacion', [$inicioMes, $finMes]);
+                            });
+                        });
+                });
+            });
+        }
+
+        $conteos = $query->groupBy('estado')->pluck('total', 'estado');
+
+        return [
+            'pendientes' => (int) ($conteos[self::ESTADO_PENDIENTE] ?? 0),
+            'asignados' => (int) ($conteos[self::ESTADO_ASIGNADO] ?? 0),
+            'cerrados' => (int) ($conteos[self::ESTADO_CERRADO] ?? 0),
+        ];
+    }
+
+    /**
+     * Calcula los conteos mensuales de tickets por tipo de problema ordenados de mayor a menor.
+     *
+     * @return array{filas: list<array{label: string, total: int}>, colores: list<string>, totalMes: int}
+     */
+    public static function estadisticasProblemas(string $inicioMes, string $finMes): array
+    {
+        $conteos = self::query()
+            ->selectRaw('tipo_problema, COUNT(*) as total')
+            ->whereBetween('fecha_creacion', [$inicioMes, $finMes])
+            ->groupBy('tipo_problema')
+            ->pluck('total', 'tipo_problema');
+
+        $filas = array_map(static fn (string $tipo): array => [
+            'label' => $tipo,
+            'total' => (int) ($conteos[$tipo] ?? 0),
+        ], TipoProblema::values());
+
+        usort($filas, static fn (array $a, array $b): int => $b['total'] <=> $a['total']);
+
+        return [
+            'filas' => $filas,
+            'colores' => array_map(static fn (array $fila): string => self::colorTipo($fila['label']), $filas),
+            'totalMes' => array_sum(array_column($filas, 'total')),
+        ];
+    }
+
+    /**
      * Valida que el mes (YYYY-MM) corresponda a un mes real dentro del rango de años permitido.
      */
     public static function mesValidoEnRango(mixed $mes, int $anioMinimo = self::ANIO_MINIMO, ?int $anioMaximo = null): ?string

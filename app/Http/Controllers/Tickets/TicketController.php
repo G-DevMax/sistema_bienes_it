@@ -14,12 +14,14 @@ use App\Models\Tickets\TicketAviso;
 use App\Models\Tickets\TicketHistory;
 use App\Models\User;
 use App\Services\LoggerService;
+use App\Services\Tickets\InformeMensualTicketsPdfService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -90,17 +92,55 @@ class TicketController extends Controller
         $datosMes = $this->resolverMesTickets($request);
         $vista = $request->query('vista') === 'usuarios' ? 'usuarios' : 'problemas';
         $estadisticas = $this->calcularEstadisticas($datosMes['inicioMes'], $datosMes['finMes'], $vista);
+        $conteos = Ticket::contarPorEstado($datosMes['inicioMes'], $datosMes['finMes']);
 
         return response()->json([
             'vista' => $vista,
             'mes' => $datosMes['mes'],
             'nombre_mes' => $datosMes['nombreMes'],
             'total_mes' => $estadisticas['totalMes'],
+            'cerrados' => $conteos['cerrados'],
+            'asignados' => $conteos['asignados'],
             'labels' => array_column($estadisticas['filas'], 'label'),
             'valores' => array_column($estadisticas['filas'], 'total'),
             'colores' => $estadisticas['colores'],
             'filas' => $estadisticas['filas'],
         ]);
+    }
+
+    public function descargarInformeMensual(Request $request, InformeMensualTicketsPdfService $pdfService): Response
+    {
+        $rango = Ticket::rangoAniosDashboard();
+        $anioMinimo = $rango['min'];
+        $anioMaximo = max($rango['max'], now()->addDay()->year);
+
+        $datosValidados = $request->validate([
+            'mes' => [
+                'required',
+                'string',
+                function (string $attribute, mixed $value, \Closure $fail) use ($anioMinimo, $anioMaximo): void {
+                    if (Ticket::mesValidoEnRango($value, $anioMinimo, $anioMaximo) === null) {
+                        $fail('Debe seleccionar un mes y año válidos para generar el informe.');
+                    }
+                },
+            ],
+            'nota' => ['nullable', 'string', 'max:1000'],
+        ], [
+            'mes.required' => 'Debe seleccionar el mes y año para generar el informe.',
+            'nota.max' => 'La nota no puede superar los 1000 caracteres.',
+        ]);
+
+        $nota = filled($datosValidados['nota'] ?? null) ? trim((string) $datosValidados['nota']) : null;
+        $datos = $pdfService->obtenerDatos($datosValidados['mes'], $nota);
+
+        if ($datos['asignados'] > 0 && blank($datos['nota'])) {
+            throw ValidationException::withMessages([
+                'nota' => 'Debe escribir una nota explicando el motivo de los tickets asignados sin cerrar antes de generar el informe.',
+            ]);
+        }
+
+        return $pdfService->generarDesdeDatos($datos)
+            ->download($pdfService->nombreArchivo($datosValidados['mes']));
     }
 
     public function estadoPendientes(Request $request): JsonResponse
@@ -144,35 +184,7 @@ class TicketController extends Controller
      */
     private function contarTicketsPorEstado(?string $inicioMes = null, ?string $finMes = null): array
     {
-        $query = Ticket::query()->selectRaw('estado, COUNT(*) as total');
-
-        if ($inicioMes !== null && $finMes !== null) {
-            $query->where(function ($q) use ($inicioMes, $finMes): void {
-                $q->where(function ($sub) use ($inicioMes, $finMes): void {
-                    $sub->whereIn('estado', [Ticket::ESTADO_PENDIENTE, Ticket::ESTADO_ASIGNADO])
-                        ->whereBetween('fecha_creacion', [$inicioMes, $finMes]);
-                })->orWhere(function ($sub) use ($inicioMes, $finMes): void {
-                    $sub->where('estado', Ticket::ESTADO_CERRADO)
-                        ->where(function ($fecha) use ($inicioMes, $finMes): void {
-                            $fecha->where(function ($conCierre) use ($inicioMes, $finMes): void {
-                                $conCierre->whereNotNull('fecha_cierre')
-                                    ->whereBetween('fecha_cierre', [$inicioMes, $finMes]);
-                            })->orWhere(function ($sinCierre) use ($inicioMes, $finMes): void {
-                                $sinCierre->whereNull('fecha_cierre')
-                                    ->whereBetween('fecha_creacion', [$inicioMes, $finMes]);
-                            });
-                        });
-                });
-            });
-        }
-
-        $conteos = $query->groupBy('estado')->pluck('total', 'estado');
-
-        return [
-            'pendientes' => (int) ($conteos[Ticket::ESTADO_PENDIENTE] ?? 0),
-            'asignados' => (int) ($conteos[Ticket::ESTADO_ASIGNADO] ?? 0),
-            'cerrados' => (int) ($conteos[Ticket::ESTADO_CERRADO] ?? 0),
-        ];
+        return Ticket::contarPorEstado($inicioMes, $finMes);
     }
 
     /**
@@ -845,23 +857,6 @@ class TicketController extends Controller
             ];
         }
 
-        $conteos = Ticket::query()
-            ->selectRaw('tipo_problema, COUNT(*) as total')
-            ->whereBetween('fecha_creacion', [$inicioMes, $finMes])
-            ->groupBy('tipo_problema')
-            ->pluck('total', 'tipo_problema');
-
-        $filas = array_map(fn (string $tipo): array => [
-            'label' => $tipo,
-            'total' => (int) ($conteos[$tipo] ?? 0),
-        ], TipoProblema::values());
-
-        usort($filas, static fn (array $a, array $b): int => $b['total'] <=> $a['total']);
-
-        return [
-            'filas' => $filas,
-            'colores' => array_map(static fn (array $fila): string => Ticket::colorTipo($fila['label']), $filas),
-            'totalMes' => array_sum(array_column($filas, 'total')),
-        ];
+        return Ticket::estadisticasProblemas($inicioMes, $finMes);
     }
 }

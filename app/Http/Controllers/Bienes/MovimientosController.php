@@ -85,23 +85,29 @@ class MovimientosController extends Controller
         ]);
     }
 
-    public function index(Request $request)
+    public function index(Request $request): View
     {
-        $query = movimientos::with(['item', 'funcionario'])
+        $idsPorLote = movimientos::query()
             ->buscadorUniversal($request->search)
+            ->when($request->query('tipo'), fn ($q, $tipo) => $q->where('tipo_movimiento', $tipo))
+            ->when($request->boolean('pendientes'), fn ($q) => $q->prestamosPendientes())
+            ->selectRaw('MIN(movimientos.id) as id')
+            ->groupByRaw('movimientos.lote_id, CASE WHEN movimientos.lote_id IS NULL THEN movimientos.id ELSE 0 END');
+
+        $movimientos = movimientos::with([
+            'item',
+            'funcionario',
+            'lote' => fn ($q) => $q
+                ->with('item')
+                ->withSum(['hijos as hijos_activos' => fn ($h) => $h->whereNull('anulado_at')], 'cantidad'),
+        ])
             ->withSum(['hijos as hijos_activos' => fn ($q) => $q->whereNull('anulado_at')], 'cantidad')
+            ->whereIn('movimientos.id', $idsPorLote)
             ->orderByDesc('fecha_movimiento')
-            ->orderByDesc('id');
+            ->orderByDesc('id')
+            ->paginate(15)
+            ->withQueryString();
 
-        if ($tipo = $request->query('tipo')) {
-            $query->where('tipo_movimiento', $tipo);
-        }
-
-        if ($request->boolean('pendientes')) {
-            $query->prestamosPendientes();
-        }
-
-        $movimientos = $query->paginate(15)->withQueryString();
         $funcionarios = funcionarios::where('estado_funcionario', 1)->orderBy('nombre')->get();
 
         return view('Bienes.movimientos.index', compact('movimientos', 'funcionarios'));
@@ -163,12 +169,13 @@ class MovimientosController extends Controller
         ], 'movimientos.index');
 
         return $this->ejecutarAccion(function () use ($datos, $tipo): RedirectResponse {
-            $loteId = Str::uuid()->toString();
+            $loteId = count($datos['item_id']) > 1 ? Str::uuid()->toString() : null;
             $primerMovimientoId = DB::transaction(function () use ($datos, $tipo, $loteId): ?int {
                 $primerMovimientoId = null;
 
                 foreach ($datos['item_id'] as $index => $itemId) {
                     $datosIndividuales = array_merge($datos, [
+                        'lote_id' => $loteId,
                         'item_id' => $itemId,
                         'cantidad' => $datos['cantidad'][$index],
                     ]);
@@ -177,7 +184,6 @@ class MovimientosController extends Controller
                         ? $this->movimientoService->registrarBaja($datosIndividuales, Auth::id())
                         : $this->movimientoService->registrarEntrega($datosIndividuales, Auth::id());
 
-                    $mov->update(['lote_id' => $loteId]);
                     $primerMovimientoId ??= $mov->id;
 
                     LoggerService::info('Movimiento registrado', [
@@ -201,7 +207,7 @@ class MovimientosController extends Controller
         ]);
     }
 
-    public function show(movimientos $movimiento)
+    public function show(movimientos $movimiento): View
     {
         $movimiento->load([
             'item.estado',
@@ -209,7 +215,17 @@ class MovimientosController extends Controller
             'usuario',
             'anuladoPor',
             'origen.funcionario',
-            'hijos' => fn ($q) => $q->with(['usuario', 'anuladoPor'])->orderBy('fecha_movimiento'),
+            'hijos' => fn ($q) => $q->with(['item', 'usuario', 'anuladoPor'])->orderBy('fecha_movimiento')->orderBy('id'),
+            'lote' => fn ($q) => $q
+                ->with([
+                    'item.estado',
+                    'funcionario',
+                    'usuario',
+                    'anuladoPor',
+                    'origen.funcionario',
+                    'hijos' => fn ($h) => $h->with(['item', 'usuario', 'anuladoPor'])->orderBy('fecha_movimiento')->orderBy('id'),
+                ])
+                ->withSum(['hijos as hijos_activos' => fn ($h) => $h->whereNull('anulado_at')], 'cantidad'),
         ]);
 
         return view('Bienes.movimientos.show', compact('movimiento'));
@@ -217,21 +233,22 @@ class MovimientosController extends Controller
 
     public function exportarPlanilla(movimientos $movimiento, PlanillaMovimientoService $planilla): RedirectResponse|StreamedResponse
     {
-        if ($movimiento->estaAnulado()) {
+        if ($movimiento->estaAnuladoLote()) {
             return redirect()->route('movimientos.show', $movimiento)->with('error', 'No se puede imprimir la planilla de un movimiento anulado.');
         }
 
-        $movimientos = $movimiento->lote_id
-            ? movimientos::where('lote_id', $movimiento->lote_id)->orderBy('id')->get()
-            : collect([$movimiento]);
+        $movimientos = $movimiento->movimientosLote();
 
         return $this->descargarXlsx($planilla->generar($movimientos), $planilla->nombreArchivo($movimientos));
     }
 
     public function devolver(Request $request, string $id): RedirectResponse
     {
+        $movimiento = movimientos::withCount('lote')->findOrFail((int) $id);
+        $esLote = $movimiento->esLote();
+
         $datos = $request->validate([
-            'cantidad' => ['required', 'integer', 'min:1'],
+            'cantidad' => [Rule::requiredIf(! $esLote), 'nullable', 'integer', 'min:1'],
             'fecha_movimiento' => ['required', 'date'],
             'observaciones' => ['nullable', 'string', 'max:2000'],
         ], [
@@ -243,17 +260,23 @@ class MovimientosController extends Controller
             'observaciones.max' => 'Las observaciones no pueden superar los 2000 caracteres.',
         ]);
 
-        return $this->ejecutarAccion(function () use ($id, $datos): void {
+        return $this->ejecutarAccion(function () use ($id, $datos, $movimiento, $esLote): string {
             $this->movimientoService->registrarDevolucion((int) $id, $datos, Auth::id());
 
             LoggerService::info('Devolución registrada', [
                 'id' => $id,
-                'cantidad' => $datos['cantidad'],
+                'lote_id' => $movimiento->lote_id,
+                'cantidad' => $esLote ? null : $datos['cantidad'],
                 'fecha_movimiento' => $datos['fecha_movimiento'],
                 'observaciones' => $datos['observaciones'] ?? null,
             ]);
+
+            return $esLote
+                ? 'Devolución del lote registrada; el stock fue actualizado.'
+                : 'Devolución registrada; el stock fue actualizado.';
         }, ['movimientos.show', $id], 'Devolución registrada; el stock fue actualizado.', 'No se pudo registrar la devolución.', 'Error al registrar la devolución', [
             'id' => $id,
+            'lote_id' => $movimiento->lote_id,
             'cantidad' => $request->cantidad,
             'fecha_movimiento' => $request->fecha_movimiento,
             'observaciones' => $request->observaciones,
@@ -308,13 +331,18 @@ class MovimientosController extends Controller
             'motivo_anulacion.max' => 'El motivo de anulación no puede superar los 255 caracteres.',
         ]);
 
-        return $this->ejecutarAccion(function () use ($id, $datos): void {
-            $this->movimientoService->anular((int) $id, $datos['motivo_anulacion'], Auth::id());
+        return $this->ejecutarAccion(function () use ($id, $datos): string {
+            $mov = $this->movimientoService->anular((int) $id, $datos['motivo_anulacion'], Auth::id());
 
             LoggerService::info('Movimiento anulado', [
                 'id' => $id,
+                'lote_id' => $mov->lote_id,
                 'motivo_anulacion' => $datos['motivo_anulacion'],
             ]);
+
+            return $mov->esLote()
+                ? 'Lote de movimientos anulado y stock revertido.'
+                : 'Movimiento anulado y stock revertido.';
         }, ['movimientos.show', $id], 'Movimiento anulado y stock revertido.', 'No se pudo anular el movimiento.', 'Error al anular el movimiento', [
             'id' => $id,
             'motivo_anulacion' => $request->motivo_anulacion,

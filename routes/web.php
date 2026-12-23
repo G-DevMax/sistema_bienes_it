@@ -113,6 +113,7 @@ Route::middleware(['auth', 'usuario.activo'])->group(function () {
             Route::get('tickets/listado', [TicketController::class, 'index'])->name('tickets.index');
             Route::get('tickets/estadisticas', [TicketController::class, 'estadisticas'])->name('tickets.estadisticas');
             Route::get('tickets/estadisticas/datos', [TicketController::class, 'estadisticasDatos'])->name('tickets.estadisticas.datos');
+            Route::post('tickets/estadisticas/informe', [TicketController::class, 'descargarInformeMensual'])->name('tickets.estadisticas.informe');
         });
 
         // Módulo de creación de tickets (área de usuario/funcionario)

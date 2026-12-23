@@ -43,7 +43,7 @@ class InformePdfService
             'detalle' => $informe->detalleTexto(),
             'solucion' => $informe->solucionTexto(),
             'observacion' => $informe->observacion ?: 'Sin observaciones registradas.',
-            'logoBase64' => $this->logoBase64(),
+            'logoBase64' => self::logoSndBase64(),
         ];
     }
 
@@ -69,7 +69,7 @@ class InformePdfService
         return Pdf::loadView('Informes.pdf', $datos)->setPaper('a4', 'portrait');
     }
 
-    private function logoBase64(): ?string
+    public static function logoSndBase64(): ?string
     {
         $ruta = public_path('img/logo_SND_transparente.png');
         if (! is_file($ruta)) {

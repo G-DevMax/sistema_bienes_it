@@ -159,7 +159,164 @@ function buildChartConfig(chartType, chartLabel, labels, valores, colores, total
     };
 }
 
+function initModalInformeMensual() {
+    const modal = document.getElementById('modalInformeMensual');
+    const btnAbrir = document.getElementById('btn-abrir-modal-informe-tickets');
+    const btnCerrar = document.getElementById('btn-cerrar-modal-informe');
+    const form = document.getElementById('form-informe-mensual');
+    const selectMes = document.getElementById('informe_mes_num');
+    const selectAnio = document.getElementById('informe_anio');
+    const inputMes = document.getElementById('informe_mes');
+    const resumen = document.getElementById('resumen-informe-mensual');
+    const bloqueNota = document.getElementById('bloque-nota-asignados');
+    const mensajeNota = document.getElementById('mensaje-nota-asignados');
+    const textareaNota = document.getElementById('informe_nota');
+    const btnSubmit = document.getElementById('btn-descargar-informe-mensual');
+
+    if (!modal || !btnAbrir || !form || !selectMes || !selectAnio || !inputMes || !btnSubmit) {
+        return;
+    }
+
+    const urlDatos = modal.dataset.urlDatos;
+    let controlador = null;
+    let cargando = false;
+
+    const actualizarEstadoBoton = (deshabilitado, texto) => {
+        btnSubmit.disabled = deshabilitado;
+        btnSubmit.classList.toggle('opacity-50', deshabilitado);
+        btnSubmit.classList.toggle('cursor-not-allowed', deshabilitado);
+        btnSubmit.textContent = texto;
+    };
+
+    const ocultarNota = () => {
+        bloqueNota?.classList.add('hidden');
+        if (textareaNota) {
+            textareaNota.disabled = true;
+            textareaNota.required = false;
+            textareaNota.value = '';
+            textareaNota.setCustomValidity('');
+        }
+    };
+
+    const verificarMesSeleccionado = async () => {
+        const mesValor = `${selectAnio.value}-${selectMes.value}`;
+        inputMes.value = mesValor;
+
+        controlador?.abort();
+        controlador = new AbortController();
+        cargando = true;
+
+        if (resumen) {
+            resumen.textContent = 'Verificando tickets del mes seleccionado...';
+        }
+        actualizarEstadoBoton(true, 'Verificando...');
+
+        try {
+            const sep = urlDatos.includes('?') ? '&' : '?';
+            const res = await fetch(`${urlDatos}${sep}mes=${encodeURIComponent(mesValor)}`, {
+                headers: { Accept: 'application/json' },
+                signal: controlador.signal,
+            });
+            if (!res.ok) {
+                throw new Error('HTTP error');
+            }
+
+            const datos = await res.json();
+            const cerrados = Number(datos.cerrados ?? 0);
+            const asignados = Number(datos.asignados ?? 0);
+            const total = cerrados + asignados;
+
+            if (resumen) {
+                resumen.textContent = `Completados: ${cerrados} · Asignados sin completar: ${asignados} · Total: ${total}`;
+            }
+
+            if (asignados > 0) {
+                const etiqueta = asignados === 1
+                    ? 'Existe 1 ticket asignado sin cerrar en este mes.'
+                    : `Existen ${asignados} tickets asignados sin cerrar en este mes.`;
+                if (mensajeNota) {
+                    mensajeNota.textContent = `${etiqueta} Escriba una nota explicando el motivo antes de generar el informe.`;
+                }
+                bloqueNota?.classList.remove('hidden');
+                if (textareaNota) {
+                    textareaNota.disabled = false;
+                    textareaNota.required = true;
+                }
+            } else {
+                ocultarNota();
+            }
+
+            cargando = false;
+            actualizarEstadoBoton(false, 'Descargar Informe');
+        } catch (error) {
+            if (error?.name === 'AbortError') {
+                return;
+            }
+            cargando = false;
+            if (resumen) {
+                resumen.textContent = 'No se pudo verificar el resumen previo. Puede intentar descargar el informe.';
+            }
+            actualizarEstadoBoton(false, 'Descargar Informe');
+        }
+    };
+
+    const cerrarModal = () => {
+        controlador?.abort();
+        modal.classList.add('hidden');
+    };
+
+    btnAbrir.addEventListener('click', () => {
+        modal.classList.remove('hidden');
+        verificarMesSeleccionado();
+    });
+
+    btnCerrar?.addEventListener('click', cerrarModal);
+
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) {
+            cerrarModal();
+        }
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
+            cerrarModal();
+        }
+    });
+
+    selectMes.addEventListener('change', verificarMesSeleccionado);
+    selectAnio.addEventListener('change', verificarMesSeleccionado);
+
+    textareaNota?.addEventListener('input', () => {
+        textareaNota.setCustomValidity('');
+    });
+
+    form.addEventListener('submit', (e) => {
+        if (cargando) {
+            e.preventDefault();
+            return;
+        }
+
+        inputMes.value = `${selectAnio.value}-${selectMes.value}`;
+
+        if (textareaNota && textareaNota.required && textareaNota.value.trim() === '') {
+            e.preventDefault();
+            textareaNota.setCustomValidity('Debe escribir una nota explicando el motivo de los tickets asignados sin cerrar.');
+            textareaNota.reportValidity();
+            return;
+        }
+
+        actualizarEstadoBoton(true, 'Generando PDF...');
+        setTimeout(() => {
+            cerrarModal();
+            actualizarEstadoBoton(false, 'Descargar Informe');
+        }, 1200);
+    });
+}
+
 export function initEstadisticasPage() {
+    initModalInformeMensual();
+
     if (!initFiltroMes()) {
         return;
     }

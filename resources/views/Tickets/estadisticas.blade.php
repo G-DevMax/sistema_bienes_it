@@ -32,6 +32,10 @@
             </div>
         </div>
 
+        <div>
+            @include('layouts.alerts')
+        </div>
+
         <!-- Barra de filtros -->
         <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
             <div class="flex items-center gap-3">
@@ -169,6 +173,114 @@
                         @endforelse
                     </tbody>
                 </table>
+            </div>
+        </div>
+
+        <!-- Botón para descargar informe mensual de asistencias -->
+        <div class="mt-6 sm:mt-8 flex justify-end">
+            <button type="button" id="btn-abrir-modal-informe-tickets"
+                class="w-full sm:w-auto justify-center px-5 py-2.5 bg-white/5 hover:bg-white/10 border border-white/20 rounded-xl text-white/85 hover:text-white transition-all flex items-center gap-2 cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                </svg>
+                Descargar Informe Mensual
+            </button>
+        </div>
+
+        <!-- Modal de informe mensual de asistencias -->
+        @php
+            $mesNumeroSeleccionado = substr($mesSeleccionado, 5, 2);
+            $mesesAnio = [
+                '01' => 'Enero',
+                '02' => 'Febrero',
+                '03' => 'Marzo',
+                '04' => 'Abril',
+                '05' => 'Mayo',
+                '06' => 'Junio',
+                '07' => 'Julio',
+                '08' => 'Agosto',
+                '09' => 'Septiembre',
+                '10' => 'Octubre',
+                '11' => 'Noviembre',
+                '12' => 'Diciembre',
+            ];
+            $anioLimiteMaximo = max((int) $anioMaximoPicker, now()->addDay()->year);
+        @endphp
+        <div id="modalInformeMensual" data-url-datos="{{ route('tickets.estadisticas.datos') }}"
+            class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+            <div
+                class="bg-[#0b1329] border border-white/10 rounded-2xl p-5 sm:p-6 w-full max-w-md max-h-[90vh] overflow-y-auto shadow-2xl animate-fade-in-up">
+                <h3 class="text-xl font-bold text-white mb-3">Descargar Informe de Asistencias</h3>
+                <p class="text-sm text-white/60 mb-5">Seleccione el mes y año para generar el informe mensual en formato
+                    PDF (.pdf).</p>
+
+                <form id="form-informe-mensual" action="{{ route('tickets.estadisticas.informe') }}" method="POST"
+                    data-ajax-form>
+                    @csrf
+                    <input type="hidden" name="mes" id="informe_mes" value="{{ $mesSeleccionado }}">
+
+                    <div class="space-y-4 mb-6">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="informe_mes_num"
+                                    class="block text-sm font-medium text-white/90 mb-1">Mes</label>
+                                <select id="informe_mes_num" required
+                                    class="w-full px-4 py-2.5 bg-white/5 border border-white/20 rounded-xl text-white focus:border-blue-400 focus:ring-1 focus:ring-blue-400 outline-none">
+                                    @foreach ($mesesAnio as $valorMes => $etiquetaMes)
+                                        <option value="{{ $valorMes }}" class="bg-[#0b1329] text-white"
+                                            @selected($mesNumeroSeleccionado === $valorMes)>
+                                            {{ $etiquetaMes }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label for="informe_anio"
+                                    class="block text-sm font-medium text-white/90 mb-1">Año</label>
+                                <select id="informe_anio" required
+                                    class="w-full px-4 py-2.5 bg-white/5 border border-white/20 rounded-xl text-white focus:border-blue-400 focus:ring-1 focus:ring-blue-400 outline-none">
+                                    @for ($a = (int) $anioMinimoPicker; $a <= $anioLimiteMaximo; $a++)
+                                        <option value="{{ $a }}" class="bg-[#0b1329] text-white"
+                                            @selected((int) $anioMostrar === $a)>
+                                            {{ $a }}
+                                        </option>
+                                    @endfor
+                                </select>
+                            </div>
+                        </div>
+
+                        <div id="resumen-informe-mensual"
+                            class="px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/10 text-xs text-white/75">
+                            Verificando tickets del mes seleccionado...
+                        </div>
+
+                        <div id="bloque-nota-asignados" class="hidden space-y-2">
+                            <div id="mensaje-nota-asignados"
+                                class="px-3.5 py-2.5 rounded-xl bg-[#FEDB39]/15 border border-[#FEDB39]/40 text-xs text-[#FEDB39]">
+                            </div>
+                            <div>
+                                <label for="informe_nota" class="block text-sm font-medium text-white/90 mb-1">
+                                    Nota explicativa <span class="text-[#ff5c86]">*</span>
+                                </label>
+                                <textarea name="nota" id="informe_nota" rows="3" maxlength="1000" disabled
+                                    placeholder="Explique por qué existen tickets asignados sin cerrar en este mes..."
+                                    class="w-full px-4 py-2.5 bg-white/5 border border-white/20 rounded-xl text-sm text-white placeholder-white/40 focus:border-blue-400 focus:ring-1 focus:ring-blue-400 outline-none resize-y"></textarea>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col-reverse sm:flex-row justify-end gap-2.5">
+                        <button type="button" id="btn-cerrar-modal-informe"
+                            class="w-full sm:w-auto px-4 py-2.5 rounded-xl text-white/75 border border-white/15 hover:bg-white/10 transition-colors cursor-pointer">
+                            Cancelar
+                        </button>
+                        <button type="submit" id="btn-descargar-informe-mensual"
+                            class="w-full sm:w-auto px-4 py-2.5 bg-blue-600 hover:bg-blue-500 rounded-xl text-white font-semibold shadow-lg shadow-blue-500/20 transition-all cursor-pointer">
+                            Descargar Informe
+                        </button>
+                    </div>
+                </form>
             </div>
         </div>
     </div>

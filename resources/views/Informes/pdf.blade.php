@@ -105,7 +105,7 @@
     </footer>
 
     <main>
-        <h1 class="titulo-documento">INFORME DE SERVICIO TÉCNICO</h1>
+        <h1 class="titulo-documento">INFORME DE ASISTENCIA TÉCNICA</h1>
 
         <div class="metadatos">
             <p><strong>FECHA:</strong> {{ $fecha }}</p>
